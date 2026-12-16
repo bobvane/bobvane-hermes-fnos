@@ -1,0 +1,91 @@
+# Hermes for fnOS（Native fpk）
+
+把 [Hermes Agent](https://hermesagent.com) 原生装到飞牛 fnOS 宿主机上（**不是 Docker**），
+做成一个 Native `.fpk` 应用：桌面有图标、点开就是 Hermes Webapp，安装/配置/升级/卸载
+都走飞牛图形界面。Hermes 本体在安装时从官方下载最新版，之后用 `hermes update`
+跟官方更新，不等应用中心。
+
+## ⚠️ 先看风险
+
+- **以 root 运行**。这是为单人 NAS、让 Hermes 管理整台机器而做的设计。Hermes 能执行
+  命令、读写所有文件；Webapp 页面谁能打开并登录，谁就等于拿到 NAS 的 root。
+- **只能在局域网用**。不要把 Webapp 端口做端口映射、不要通过 FN Connect 或任何
+  公网隧道暴露。需要远程访问请走 Tailscale 等 VPN。
+- 安装向导强制设置 Webapp 登录密码（用户名 `admin`），请用强密码。
+- 本包无开发者签名（自制包），手动安装时 fnOS 会提示“未经验证应用”，
+  确认包来自本仓库 Releases 后再继续。
+
+## 要求
+
+- fnOS ≥ 1.2.1200（在 1.2.1202 上设计），x86 设备
+- NAS 能访问互联网（安装时下载官方 Hermes；国内网络可能需要代理）
+- 存储卷上有足够空间（Hermes 本体 + 工具约数 GB，装浏览器工具更多）
+
+## 安装
+
+1. 从本仓库 [Releases](https://github.com/bobvane/hermes-fnos/releases) 下载 `hermes-*.fpk`
+2. fnOS 应用中心 → 手动安装 → 选择 fpk 文件
+3. 出现未经验证提示时确认继续
+4. 填写安装向导（见下），等待安装完成（首次下载可能需要几分钟）
+5. 点桌面 Hermes 图标，用 `admin` + 你设的密码登录 Webapp
+6. 首次使用需配置模型：Webapp 里配置，或 SSH 执行
+   `HERMES_HOME=/vol1/hermes hermes setup`（路径按你的数据目录改）
+
+## 安装向导字段
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| 数据目录 | `/vol1/hermes` | `HERMES_HOME`：配置、记忆、技能、Hermes 本体都在这。必须在 `/volN/` 下 |
+| 工作目录 | `/vol1` | Hermes 默认干活目录 |
+| Webapp 端口 | `9120` | 1024–65535 |
+| 更新通道 | 稳定版 | 稳定版跟正式发布；`main` 跟每个提交 |
+| 跳过浏览器工具 | 关 | 开启可省数百 MB，不装 Chromium |
+| Webapp 密码 | （必填） | 用户名固定 `admin`，至少 8 位；只存哈希，不进日志 |
+
+## 日常使用
+
+- **启停**：应用中心里启动/停止；进程崩溃会自动重启；开机自启跟随 fnOS 应用设置
+- **改设置**：应用设置 → 配置向导，可改路径/端口/通道/密码（密码留空不改），
+  提交后自动重启。注意：改数据目录不会迁移旧数据，新目录无 Hermes 时会重新安装，
+  提交前请核对向导里预填的值
+- **更新 Hermes**：升级 fpk 时向导可勾选“同时更新 Hermes”（更新前自动备份
+  `config.yaml`/`.env` 到数据目录 `backups/`，保留 5 份）；平时也可 SSH 执行
+  `HERMES_HOME=/vol1/hermes hermes update`
+- **卸载**：向导可选保留数据（默认，重装可恢复）或删除数据目录；
+  工作目录里的其他文件永不触碰
+
+## 排障
+
+- 日志：应用数据目录下 `app.log`（fnOS 中为 `/var/apps/hermes/var/app.log`），
+  Hermes 自身日志在数据目录 `logs/`
+- SSH 常用命令（路径按你的数据目录改）：
+
+  ```bash
+  export HERMES_HOME=/vol1/hermes
+  hermes doctor          # 自检
+  hermes setup           # 配置模型/平台
+  hermes gateway status  # 网关状态
+  tail -f /var/apps/hermes/var/app.log
+  ```
+
+- 图标点开打不开：先确认应用中心里 Hermes 是“运行中”；首次启动要构建 Webapp，
+  可能要等一分钟；端口被占用时应用会拒绝启动，换个端口
+- 安装失败多为网络问题（下载官方脚本/依赖）：给 NAS 配好代理后重新安装，
+  安装是幂等的，已装好的部分不会重复下载
+
+## 自己打包
+
+```bash
+./build.sh   # 自动下载官方 fnpack，生成 dist/hermes-<version>.fpk（无签名）
+```
+
+## 说明
+
+- 本项目只是 fnOS 打包外壳，Hermes Agent 本体版权归 Nous Research，
+  从其官方渠道下载安装。
+- 仓库不含任何密钥；密码/API key 只存在你 NAS 的数据目录里。
+- root 模式应用不能上架飞牛应用中心，本包仅供手动安装自用。
+
+## License
+
+MIT
