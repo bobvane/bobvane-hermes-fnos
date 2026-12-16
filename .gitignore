@@ -1,0 +1,8 @@
+.tools/
+dist/
+*.fpk
+.env
+settings.env
+hermes/ICON.PNG
+hermes/ICON_256.PNG
+hermes/app/ui/images/*.png

@@ -1,0 +1,21 @@
+#!/bin/bash
+set -u
+. "${TRIM_APPDEST:-/var/apps/hermes/target}/lib/common.sh"
+
+load_settings
+apply_wizard_values
+validate_all
+
+if [ -z "${wizard_webapp_password:-}" ]; then
+    fail "必须设置 Webapp 登录密码（root Web 界面不能无密码）。"
+fi
+if [ "${#wizard_webapp_password}" -lt 8 ]; then
+    fail "Webapp 密码至少 8 位。"
+fi
+
+mkdir -p "$DATA_PATH" "$WORKSPACE_PATH" || fail "无法创建目录 $DATA_PATH / $WORKSPACE_PATH"
+save_settings
+install_hermes
+configure_webapp "$wizard_webapp_password"
+log_msg "Install finished. Next: open Hermes icon, sign in as admin, configure a model provider (or SSH: HERMES_HOME=$DATA_PATH hermes setup)."
+exit 0

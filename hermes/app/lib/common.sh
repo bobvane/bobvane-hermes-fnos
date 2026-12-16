@@ -1,0 +1,207 @@
+#!/bin/bash
+# Shared helpers for hermes-fnos lifecycle scripts. Sourced, not executed.
+set -u
+
+TRIM_PKGVAR="${TRIM_PKGVAR:-/var/apps/hermes/var}"
+TRIM_APPDEST="${TRIM_APPDEST:-/var/apps/hermes/target}"
+LOG_FILE="${TRIM_PKGVAR}/app.log"
+PID_FILE="${TRIM_PKGVAR}/app.pid"
+STOP_FLAG="${TRIM_PKGVAR}/.stop"
+SETTINGS_FILE="${TRIM_PKGVAR}/settings.env"
+
+# Defaults, overridden by settings.env / wizard values.
+DATA_PATH="/vol1/hermes"
+WORKSPACE_PATH="/vol1"
+WEBAPP_PORT="9120"
+CHANNEL="stable"
+SKIP_BROWSER="false"
+
+mkdir -p "$TRIM_PKGVAR" 2>/dev/null || true
+
+log_msg() {
+    printf '%s - %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG_FILE" 2>/dev/null || true
+}
+
+fail() {
+    log_msg "ERROR: $*"
+    if [ -n "${TRIM_TEMP_LOGFILE:-}" ]; then
+        printf '%s\n' "$*" > "$TRIM_TEMP_LOGFILE" 2>/dev/null || true
+    fi
+    printf '%s\n' "$*" >&2
+    exit 1
+}
+
+# --- validation -------------------------------------------------------------
+# Paths must be absolute, on a fnOS storage volume (/volN/...), no traversal.
+validate_path() {
+    local p="$1" name="$2"
+    case "$p" in
+        /vol[0-9]/*|/vol[0-9]) ;;
+        *) fail "$name 必须在存储卷下（/vol1/... 形式），收到：$p" ;;
+    esac
+    case "$p" in
+        *".."*|*" "*|*";"*|*"|"*|*'$'*|*'`'*|*'"'*|*"'"*)
+            fail "$name 含有非法字符：$p" ;;
+    esac
+}
+
+validate_port() {
+    local p="$1"
+    case "$p" in
+        ''|*[!0-9]*) fail "端口必须是数字，收到：$p" ;;
+    esac
+    if [ "$p" -lt 1024 ] || [ "$p" -gt 65535 ]; then
+        fail "端口必须在 1024-65535 之间，收到：$p"
+    fi
+}
+
+validate_channel() {
+    case "$1" in
+        stable|main) ;;
+        *) fail "更新通道只能是 stable 或 main，收到：$1" ;;
+    esac
+}
+
+normalize_bool() {
+    case "${1:-}" in
+        true|True|TRUE|1|yes) printf 'true' ;;
+        *) printf 'false' ;;
+    esac
+}
+
+# --- settings persistence (no password is ever stored here) ------------------
+save_settings() {
+    local tmp="${SETTINGS_FILE}.tmp"
+    {
+        printf 'DATA_PATH=%s\n' "$DATA_PATH"
+        printf 'WORKSPACE_PATH=%s\n' "$WORKSPACE_PATH"
+        printf 'WEBAPP_PORT=%s\n' "$WEBAPP_PORT"
+        printf 'CHANNEL=%s\n' "$CHANNEL"
+        printf 'SKIP_BROWSER=%s\n' "$SKIP_BROWSER"
+    } > "$tmp" || fail "无法写入设置文件 $SETTINGS_FILE"
+    chmod 600 "$tmp"
+    mv "$tmp" "$SETTINGS_FILE"
+}
+
+load_settings() {
+    [ -f "$SETTINGS_FILE" ] || return 0
+    local key value
+    while IFS='=' read -r key value; do
+        case "$key" in
+            DATA_PATH) DATA_PATH="$value" ;;
+            WORKSPACE_PATH) WORKSPACE_PATH="$value" ;;
+            WEBAPP_PORT) WEBAPP_PORT="$value" ;;
+            CHANNEL) CHANNEL="$value" ;;
+            SKIP_BROWSER) SKIP_BROWSER="$value" ;;
+        esac
+    done < "$SETTINGS_FILE"
+}
+
+# Apply wizard env vars (only non-empty ones) on top of current values.
+apply_wizard_values() {
+    [ -n "${wizard_data_path:-}" ] && DATA_PATH="$wizard_data_path"
+    [ -n "${wizard_workspace_path:-}" ] && WORKSPACE_PATH="$wizard_workspace_path"
+    [ -n "${wizard_port:-}" ] && WEBAPP_PORT="$wizard_port"
+    [ -n "${wizard_channel:-}" ] && CHANNEL="$wizard_channel"
+    if [ -n "${wizard_skip_browser:-}" ]; then
+        SKIP_BROWSER="$(normalize_bool "$wizard_skip_browser")"
+    fi
+}
+
+validate_all() {
+    validate_path "$DATA_PATH" "数据目录"
+    validate_path "$WORKSPACE_PATH" "工作目录"
+    validate_port "$WEBAPP_PORT"
+    validate_channel "$CHANNEL"
+    SKIP_BROWSER="$(normalize_bool "$SKIP_BROWSER")"
+}
+
+# --- hermes invocation -------------------------------------------------------
+hermes_bin() {
+    if [ -x "$DATA_PATH/hermes-agent/.hermes/bin/hermes" ]; then
+        printf '%s' "$DATA_PATH/hermes-agent/.hermes/bin/hermes"
+    elif [ -x "/root/.local/bin/hermes" ]; then
+        printf '%s' "/root/.local/bin/hermes"
+    else
+        printf '%s' "$DATA_PATH/hermes-agent/.hermes/bin/hermes"
+    fi
+}
+
+run_hermes() {
+    HOME=/root HERMES_HOME="$DATA_PATH" PATH="/root/.local/bin:$PATH" \
+        "$(hermes_bin)" "$@"
+}
+
+hermes_installed() {
+    [ -x "$DATA_PATH/hermes-agent/.hermes/bin/hermes" ]
+}
+
+# Download and run the official installer (idempotent).
+install_hermes() {
+    if hermes_installed; then
+        log_msg "Hermes already installed in $DATA_PATH, skipping installer."
+        return 0
+    fi
+    mkdir -p "$DATA_PATH" "$WORKSPACE_PATH" || fail "无法创建目录 $DATA_PATH / $WORKSPACE_PATH"
+    local installer
+    installer="$(mktemp /tmp/hermes-install.XXXXXX.sh)" || fail "无法创建临时文件"
+    log_msg "Downloading official Hermes installer..."
+    if ! curl -fsSL --retry 3 -o "$installer" "https://hermesagent.com/install.sh"; then
+        rm -f "$installer"
+        fail "下载 Hermes 官方安装脚本失败（检查 NAS 网络/代理）。手动重试：curl -fsSL https://hermesagent.com/install.sh"
+    fi
+    local args=(--non-interactive --no-gateway-service --channel "$CHANNEL" --hermes-home "$DATA_PATH")
+    [ "$SKIP_BROWSER" = "true" ] && args+=(--skip-browser)
+    log_msg "Running Hermes installer (channel=$CHANNEL skip_browser=$SKIP_BROWSER)..."
+    if ! HOME=/root HERMES_HOME="$DATA_PATH" bash "$installer" "${args[@]}" >> "$LOG_FILE" 2>&1; then
+        rm -f "$installer"
+        fail "Hermes 安装失败，详见日志 $LOG_FILE"
+    fi
+    rm -f "$installer"
+    hermes_installed || fail "Hermes 安装后未找到可执行文件 $DATA_PATH/hermes-agent/.hermes/bin/hermes，详见 $LOG_FILE"
+    log_msg "Hermes installed."
+}
+
+# Configure the gateway Webapp. $1 = password (may be empty = leave unchanged).
+configure_webapp() {
+    local password="${1:-}"
+    run_hermes config set webapp.enabled true >> "$LOG_FILE" 2>&1 \
+        || fail "设置 webapp.enabled 失败，详见 $LOG_FILE"
+    run_hermes config set webapp.host 0.0.0.0 >> "$LOG_FILE" 2>&1 \
+        || fail "设置 webapp.host 失败，详见 $LOG_FILE"
+    run_hermes config set webapp.port "$WEBAPP_PORT" >> "$LOG_FILE" 2>&1 \
+        || fail "设置 webapp.port 失败，详见 $LOG_FILE"
+    if [ -n "$password" ]; then
+        # Password goes via stdin only; never logged, never in argv.
+        if ! printf '%s' "$password" | run_hermes webapp password --username admin --password-stdin >> "$LOG_FILE" 2>&1; then
+            fail "设置 Webapp 密码失败，详见 $LOG_FILE。手动设置：HERMES_HOME=$DATA_PATH hermes webapp password --username admin"
+        fi
+        log_msg "Webapp password updated (username admin)."
+    fi
+    log_msg "Webapp configured: host=0.0.0.0 port=$WEBAPP_PORT"
+}
+
+backup_config() {
+    local stamp dest
+    stamp="$(date '+%Y%m%d-%H%M%S')"
+    dest="$DATA_PATH/backups/$stamp"
+    mkdir -p "$dest" || return 1
+    [ -f "$DATA_PATH/config.yaml" ] && cp -a "$DATA_PATH/config.yaml" "$dest/" 2>/dev/null
+    [ -f "$DATA_PATH/.env" ] && cp -a "$DATA_PATH/.env" "$dest/" 2>/dev/null
+    chmod 700 "$DATA_PATH/backups" "$dest" 2>/dev/null || true
+    # Keep last 5 backups.
+    local old
+    ls -1dt "$DATA_PATH"/backups/*/ 2>/dev/null | tail -n +6 | while read -r old; do
+        rm -rf -- "$old"
+    done
+    log_msg "Config backed up to $dest"
+}
+
+main_script() {
+    local candidate="$(dirname "$TRIM_APPDEST")/cmd/main"
+    if [ -x "$candidate" ]; then
+        printf '%s' "$candidate"
+    else
+        printf '%s' "/var/apps/hermes/cmd/main"
+    fi
+}

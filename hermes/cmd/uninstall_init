@@ -1,0 +1,5 @@
+#!/bin/bash
+set -u
+. "${TRIM_APPDEST:-/var/apps/hermes/target}/lib/common.sh"
+"$(main_script)" stop >/dev/null 2>&1 || true
+exit 0

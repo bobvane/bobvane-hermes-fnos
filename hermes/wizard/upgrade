@@ -1,0 +1,17 @@
+[
+  {
+    "stepTitle": "升级",
+    "items": [
+      {
+        "type": "switch",
+        "field": "wizard_update_hermes",
+        "label": "同时更新 Hermes 到最新版",
+        "initValue": "true"
+      },
+      {
+        "type": "tips",
+        "helpText": "更新前会自动备份 config.yaml 和 .env 到数据目录 backups/（保留最近 5 份）。"
+      }
+    ]
+  }
+]

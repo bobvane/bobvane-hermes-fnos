@@ -1,0 +1,81 @@
+[
+  {
+    "stepTitle": "Hermes 设置",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "修改后自动重启服务。改数据目录不会迁移旧数据；新目录没有 Hermes 时会重新安装。密码留空表示不修改。"
+      },
+      {
+        "type": "text",
+        "field": "wizard_data_path",
+        "label": "Hermes 数据目录 (HERMES_HOME)",
+        "initValue": "/vol1/hermes",
+        "helpText": "配置、记忆、技能和 Hermes 本体都放这里。必须在 /vol 开头的存储卷下。",
+        "rules": [
+          {
+            "required": true,
+            "message": "必填"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_workspace_path",
+        "label": "工作目录",
+        "initValue": "/vol1",
+        "helpText": "Hermes 默认干活的目录。",
+        "rules": [
+          {
+            "required": true,
+            "message": "必填"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_port",
+        "label": "Webapp 端口",
+        "initValue": "9120",
+        "rules": [
+          {
+            "required": true,
+            "message": "必填"
+          },
+          {
+            "pattern": "^[0-9]+$",
+            "message": "端口只能填数字"
+          }
+        ]
+      },
+      {
+        "type": "radio",
+        "field": "wizard_channel",
+        "label": "更新通道",
+        "initValue": "stable",
+        "options": [
+          {
+            "label": "稳定版 stable",
+            "value": "stable"
+          },
+          {
+            "label": "最新版 main",
+            "value": "main"
+          }
+        ]
+      },
+      {
+        "type": "switch",
+        "field": "wizard_skip_browser",
+        "label": "跳过浏览器工具 (Chromium)",
+        "initValue": "false"
+      },
+      {
+        "type": "password",
+        "field": "wizard_webapp_password",
+        "label": "Webapp 登录密码（留空不改）",
+        "initValue": ""
+      }
+    ]
+  }
+]

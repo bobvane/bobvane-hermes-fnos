@@ -1,0 +1,116 @@
+#!/bin/bash
+# fnOS lifecycle: start / stop / status for the Hermes gateway (root).
+set -u
+. "${TRIM_APPDEST:-/var/apps/hermes/target}/lib/common.sh"
+
+check_process() {
+    local pid="$1"
+    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
+}
+
+read_pid() {
+    [ -f "$PID_FILE" ] && head -n 1 "$PID_FILE" | tr -d '[:space:]'
+}
+
+status_app() {
+    local pid
+    pid="$(read_pid)"
+    if check_process "$pid"; then
+        return 0
+    fi
+    rm -f "$PID_FILE"
+    return 1
+}
+
+port_listening() {
+    (exec 3<>"/dev/tcp/127.0.0.1/$WEBAPP_PORT") 2>/dev/null
+}
+
+start_app() {
+    load_settings
+    validate_all
+    if status_app; then
+        log_msg "Hermes gateway already running (pid $(read_pid))."
+        return 0
+    fi
+    hermes_installed || fail "Hermes 尚未安装（$DATA_PATH 下无可执行文件）。请重新安装应用，或 SSH 手动安装。"
+    rm -f "$STOP_FLAG"
+    log_msg "Starting Hermes gateway (HERMES_HOME=$DATA_PATH port=$WEBAPP_PORT)..."
+    # Supervisor loop: restart on crash unless stop was requested.
+    # --external-supervisor: fnOS (this script) owns the process lifecycle.
+    setsid bash -c '
+        . "$1/lib/common.sh"
+        load_settings
+        cd "$WORKSPACE_PATH" 2>/dev/null || cd /
+        while [ ! -f "$STOP_FLAG" ]; do
+            HOME=/root HERMES_HOME="$DATA_PATH" PATH="/root/.local/bin:$PATH" \
+                "$(hermes_bin)" gateway run --external-supervisor
+            rc=$?
+            log_msg "Hermes gateway exited rc=$rc"
+            [ -f "$STOP_FLAG" ] && break
+            if [ "$rc" -eq 78 ]; then
+                log_msg "Gateway exit 78 (config incomplete). Not restarting; finish setup first (hermes setup)."
+                break
+            fi
+            sleep 5
+        done
+    ' _ "$TRIM_APPDEST" >> "$LOG_FILE" 2>&1 < /dev/null &
+    local pid=$!
+    printf '%s' "$pid" > "$PID_FILE"
+    # Wait for the Webapp port (first start may build the web bundle).
+    local i=0
+    while [ "$i" -lt 60 ]; do
+        if port_listening; then
+            log_msg "Hermes Webapp listening on port $WEBAPP_PORT (pid $pid)."
+            return 0
+        fi
+        check_process "$pid" || break
+        sleep 1
+        i=$((i + 1))
+    done
+    if check_process "$pid"; then
+        log_msg "WARNING: gateway running but port $WEBAPP_PORT not listening after 60s; see $LOG_FILE"
+        return 0
+    fi
+    rm -f "$PID_FILE"
+    fail "Hermes gateway 启动失败，详见日志 $LOG_FILE（常见原因：还没完成 hermes setup 配置模型）"
+}
+
+stop_app() {
+    load_settings
+    touch "$STOP_FLAG"
+    local pid
+    pid="$(read_pid)"
+    if ! check_process "$pid"; then
+        rm -f "$PID_FILE"
+        log_msg "Hermes gateway not running."
+        return 0
+    fi
+    log_msg "Stopping Hermes gateway (pid $pid)..."
+    # Negative pid = whole process group (supervisor + gateway children).
+    kill -TERM "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+    local i=0
+    while check_process "$pid" && [ "$i" -lt 15 ]; do
+        sleep 1
+        i=$((i + 1))
+    done
+    if check_process "$pid"; then
+        kill -KILL "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
+        sleep 1
+    fi
+    rm -f "$PID_FILE"
+    log_msg "Hermes gateway stopped."
+    return 0
+}
+
+case "${1:-}" in
+    start) start_app ;;
+    stop) stop_app ;;
+    status)
+        if status_app; then exit 0; else exit 3; fi
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|status}" >&2
+        exit 1
+        ;;
+esac

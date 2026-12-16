@@ -1,0 +1,23 @@
+#!/bin/bash
+set -u
+. "${TRIM_APPDEST:-/var/apps/hermes/target}/lib/common.sh"
+
+load_settings
+validate_all
+save_settings
+
+if [ "$(normalize_bool "${wizard_update_hermes:-true}")" != "true" ]; then
+    log_msg "Upgrade: Hermes update skipped by wizard choice."
+    exit 0
+fi
+
+hermes_installed || fail "Hermes 尚未安装，无法更新。"
+backup_config || log_msg "WARNING: config backup failed, continuing update."
+log_msg "Updating Hermes (channel=$CHANNEL)..."
+if ! run_hermes update >> "$LOG_FILE" 2>&1; then
+    fail "Hermes 更新失败，旧版本仍可用；配置备份在 $DATA_PATH/backups/，详见 $LOG_FILE"
+fi
+# Re-assert Webapp settings in case update reset them.
+configure_webapp ""
+log_msg "Hermes updated."
+exit 0

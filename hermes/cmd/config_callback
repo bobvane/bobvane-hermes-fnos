@@ -1,0 +1,22 @@
+#!/bin/bash
+set -u
+. "${TRIM_APPDEST:-/var/apps/hermes/target}/lib/common.sh"
+
+load_settings
+apply_wizard_values
+validate_all
+mkdir -p "$DATA_PATH" "$WORKSPACE_PATH" || fail "无法创建目录 $DATA_PATH / $WORKSPACE_PATH"
+save_settings
+
+# Data path may have changed to a location without Hermes yet.
+install_hermes
+configure_webapp "${wizard_webapp_password:-}"
+
+# Restart if currently running so new port/paths take effect.
+MAIN="$(main_script)"
+if "$MAIN" status >/dev/null 2>&1; then
+    log_msg "Config changed; restarting Hermes gateway..."
+    "$MAIN" stop
+    "$MAIN" start
+fi
+exit 0
