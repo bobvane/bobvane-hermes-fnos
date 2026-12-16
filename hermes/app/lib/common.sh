@@ -17,6 +17,7 @@ CHANNEL="stable"
 SKIP_BROWSER="false"
 PROXY_URL=""
 WEBAPP_USERNAME="admin"
+LANGUAGE="zh"
 
 mkdir -p "$TRIM_PKGVAR" 2>/dev/null || true
 
@@ -82,6 +83,7 @@ save_settings() {
         printf 'SKIP_BROWSER=%s\n' "$SKIP_BROWSER"
         printf 'PROXY_URL=%s\n' "$PROXY_URL"
         printf 'WEBAPP_USERNAME=%s\n' "$WEBAPP_USERNAME"
+        printf 'LANGUAGE=%s\n' "$LANGUAGE"
     } > "$tmp" || fail "无法写入设置文件 $SETTINGS_FILE"
     chmod 600 "$tmp"
     mv "$tmp" "$SETTINGS_FILE"
@@ -99,6 +101,7 @@ load_settings() {
             SKIP_BROWSER) SKIP_BROWSER="$value" ;;
             PROXY_URL) PROXY_URL="$value" ;;
             WEBAPP_USERNAME) WEBAPP_USERNAME="$value" ;;
+            LANGUAGE) LANGUAGE="$value" ;;
         esac
     done < "$SETTINGS_FILE"
 }
@@ -110,6 +113,7 @@ apply_wizard_values() {
     [ -n "${wizard_port:-}" ] && WEBAPP_PORT="$wizard_port"
     [ -n "${wizard_channel:-}" ] && CHANNEL="$wizard_channel"
     [ -n "${wizard_webapp_username:-}" ] && WEBAPP_USERNAME="$wizard_webapp_username"
+    [ -n "${wizard_language:-}" ] && LANGUAGE="$wizard_language"
     # Proxy may be explicitly cleared in the config wizard.
     if [ -n "${wizard_proxy_url+x}" ]; then
         PROXY_URL="$wizard_proxy_url"
@@ -231,6 +235,8 @@ configure_webapp() {
     local password="${1:-}"
     run_hermes config set webapp.enabled true >> "$LOG_FILE" 2>&1 \
         || fail "设置 webapp.enabled 失败，详见 $LOG_FILE"
+    run_hermes config set display.language "$LANGUAGE" >> "$LOG_FILE" 2>&1 \
+        || log_msg "WARNING: 设置 display.language 失败，可在界面内手动切换语言。"
     run_hermes config set webapp.host 0.0.0.0 >> "$LOG_FILE" 2>&1 \
         || fail "设置 webapp.host 失败，详见 $LOG_FILE"
     run_hermes config set webapp.port "$WEBAPP_PORT" >> "$LOG_FILE" 2>&1 \
