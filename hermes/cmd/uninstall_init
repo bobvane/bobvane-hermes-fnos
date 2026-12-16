@@ -12,7 +12,7 @@ sleep 2
 if [ "${wizard_uninstall_data:-keep}" = "delete" ]; then
     case "$DATA_PATH" in
         /vol[0-9]/*)
-            if [ -d "$DATA_PATH/hermes-agent" ] || [ -f "$DATA_PATH/config.yaml" ]; then
+            if [ -d "$DATA_PATH/hermes-agent" ] || [ -f "$DATA_PATH/config.yaml" ] || [ "$(basename "$DATA_PATH")" = "hermes" ]; then
                 log_msg "Uninstall: deleting Hermes data directory $DATA_PATH"
                 rm -rf -- "$DATA_PATH"
             else
