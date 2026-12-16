@@ -183,16 +183,27 @@ install_hermes() {
     local installer
     installer="$(mktemp /tmp/hermes-install.XXXXXX.sh)" || fail "无法创建临时文件"
     log_msg "Downloading official Hermes installer..."
-    if ! curl -fsSL --retry 3 -o "$installer" "https://hermesagent.com/install.sh"; then
+    if ! curl -fsSL --connect-timeout 15 --retry 3 -o "$installer" "https://hermesagent.com/install.sh"; then
         rm -f "$installer"
         fail "下载 Hermes 官方安装脚本失败（检查 NAS 网络，或在向导里填代理地址）。手动重试：curl -fsSL https://hermesagent.com/install.sh"
     fi
     local args=(--non-interactive --no-gateway-service --channel "$CHANNEL" --hermes-home "$DATA_PATH")
     [ "$SKIP_BROWSER" = "true" ] && args+=(--skip-browser)
     log_msg "Running Hermes installer (channel=$CHANNEL skip_browser=$SKIP_BROWSER)..."
-    if ! HOME=/root HERMES_HOME="$DATA_PATH" bash "$installer" "${args[@]}" >> "$LOG_FILE" 2>&1; then
+    # Run installer in its own process group and forward TERM/INT (fnOS
+    # cancel button) to the whole group, so cancel stops git/curl children
+    # immediately instead of waiting out network timeouts.
+    export GIT_TERMINAL_PROMPT=0
+    export GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=30
+    setsid env HOME=/root HERMES_HOME="$DATA_PATH" bash "$installer" "${args[@]}" >> "$LOG_FILE" 2>&1 &
+    local installer_pid=$!
+    trap 'log_msg "Install cancelled, stopping installer process group."; kill -TERM -'"$installer_pid"' 2>/dev/null; sleep 2; kill -KILL -'"$installer_pid"' 2>/dev/null; rm -f "'"$installer"'"; exit 143' TERM INT
+    local rc=0
+    wait "$installer_pid" || rc=$?
+    trap - TERM INT
+    if [ "$rc" -ne 0 ]; then
         rm -f "$installer"
-        fail "Hermes 安装失败，详见日志 $LOG_FILE"
+        fail "Hermes 安装失败（退出码 $rc），详见日志 $LOG_FILE"
     fi
     rm -f "$installer"
     hermes_installed || fail "Hermes 安装后未找到可执行文件 $DATA_PATH/hermes-agent/.hermes/bin/hermes，详见 $LOG_FILE"
