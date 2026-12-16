@@ -72,6 +72,51 @@
         "helpText": "默认安装，Hermes 可交互式浏览网页。关掉可省下载时间和空间，之后可补装。"
       },
       {
+        "type": "select",
+        "field": "wizard_github_accel",
+        "label": "GitHub 加速",
+        "initValue": "none",
+        "options": [
+          {
+            "label": "不使用加速",
+            "value": "none"
+          },
+          {
+            "label": "testingcf.jsdelivr.net（jsDelivr Cloudflare）",
+            "value": "testingcf"
+          },
+          {
+            "label": "fastly.jsdelivr.net（jsDelivr Fastly）",
+            "value": "fastly"
+          },
+          {
+            "label": "gcore.jsdelivr.net（jsDelivr Gcore）",
+            "value": "gcore"
+          },
+          {
+            "label": "cdn.jsdelivr.net（jsDelivr 通用）",
+            "value": "cdn"
+          },
+          {
+            "label": "quantil.jsdelivr.net（jsDelivr Quantil）",
+            "value": "quantil"
+          },
+          {
+            "label": "gh-proxy.com（前缀镜像，可加速克隆）",
+            "value": "gh-proxy.com"
+          },
+          {
+            "label": "cdn.gh-proxy.org（前缀镜像，可加速克隆）",
+            "value": "cdn.gh-proxy.org"
+          },
+          {
+            "label": "ghp.keleyaa.com（前缀镜像，可加速克隆）",
+            "value": "ghp.keleyaa.com"
+          }
+        ],
+        "helpText": "像 OpenClash 的 GitHub 地址修改。jsDelivr 节点加速 raw 文件；前缀镜像可加速 git 克隆。也可以不选，改填下面的自定义代理。"
+      },
+      {
         "type": "text",
         "field": "wizard_proxy_url",
         "label": "代理地址（可选）",

@@ -18,6 +18,7 @@ SKIP_BROWSER="false"
 PROXY_URL=""
 WEBAPP_USERNAME="admin"
 LANGUAGE="zh"
+GITHUB_ACCEL="none"
 
 mkdir -p "$TRIM_PKGVAR" 2>/dev/null || true
 
@@ -84,6 +85,7 @@ save_settings() {
         printf 'PROXY_URL=%s\n' "$PROXY_URL"
         printf 'WEBAPP_USERNAME=%s\n' "$WEBAPP_USERNAME"
         printf 'LANGUAGE=%s\n' "$LANGUAGE"
+        printf 'GITHUB_ACCEL=%s\n' "$GITHUB_ACCEL"
     } > "$tmp" || fail "无法写入设置文件 $SETTINGS_FILE"
     chmod 600 "$tmp"
     mv "$tmp" "$SETTINGS_FILE"
@@ -102,6 +104,7 @@ load_settings() {
             PROXY_URL) PROXY_URL="$value" ;;
             WEBAPP_USERNAME) WEBAPP_USERNAME="$value" ;;
             LANGUAGE) LANGUAGE="$value" ;;
+            GITHUB_ACCEL) GITHUB_ACCEL="$value" ;;
         esac
     done < "$SETTINGS_FILE"
 }
@@ -114,6 +117,7 @@ apply_wizard_values() {
     [ -n "${wizard_channel:-}" ] && CHANNEL="$wizard_channel"
     [ -n "${wizard_webapp_username:-}" ] && WEBAPP_USERNAME="$wizard_webapp_username"
     [ -n "${wizard_language:-}" ] && LANGUAGE="$wizard_language"
+    [ -n "${wizard_github_accel:-}" ] && GITHUB_ACCEL="$wizard_github_accel"
     # Proxy may be explicitly cleared in the config wizard.
     if [ -n "${wizard_proxy_url+x}" ]; then
         PROXY_URL="$wizard_proxy_url"
@@ -195,6 +199,7 @@ hermes_installed() {
 # Download and run the official installer (idempotent).
 install_hermes() {
     apply_proxy
+    apply_accel
     if hermes_installed; then
         log_msg "Hermes already installed in $DATA_PATH, skipping installer."
         return 0
