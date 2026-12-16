@@ -7,6 +7,10 @@
         "helpText": "Hermes 将以 root 原生安装在宿主机（非 Docker），能管理整台 NAS。Webapp 必须设密码，且只能在局域网使用，切勿暴露到公网。"
       },
       {
+        "type": "tips",
+        "helpText": "安装需要在线下载 Hermes 本体并构建，约 5-15 分钟。进度条停在 55% 是正常现象（飞牛固定显示），请耐心等待，不要点取消；取消无法中断且会留下半成品。填好代理可明显加快下载。"
+      },
+      {
         "type": "text",
         "field": "wizard_data_path",
         "label": "Hermes 数据目录 (HERMES_HOME)",
