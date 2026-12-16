@@ -215,14 +215,46 @@ install_hermes() {
     # immediately instead of waiting out network timeouts.
     export GIT_TERMINAL_PROMPT=0
     export GIT_HTTP_LOW_SPEED_LIMIT=100 GIT_HTTP_LOW_SPEED_TIME=180
+    local fresh_install=1
+    [ -e "$DATA_PATH/hermes-agent" ] && fresh_install=0
     setsid env HOME=/root HERMES_HOME="$DATA_PATH" bash "$installer" "${args[@]}" >> "$LOG_FILE" 2>&1 &
     local installer_pid=$!
-    trap 'log_msg "Install cancelled, stopping installer process group."; kill -TERM -'"$installer_pid"' 2>/dev/null; sleep 2; kill -KILL -'"$installer_pid"' 2>/dev/null; rm -f "'"$installer"'"; exit 143' TERM INT
+    # fnOS cancel does not reliably signal install_callback, so watch for
+    # cancellation ourselves: parent process death, payload dir removal,
+    # or TERM/INT/HUP. On cancel: kill installer group and clean partials.
+    local parent_pid=$PPID payload_dir=""
+    case "$0" in */payload/cmd/*) payload_dir="${0%%/payload/cmd/*}" ;; esac
+    log_msg "Installer pid=$installer_pid parent=$parent_pid payload=${payload_dir:-none} fresh=$fresh_install"
+    cancel_install() {
+        log_msg "Install cancelled ($1), stopping installer and cleaning partial files."
+        kill -TERM -"$installer_pid" 2>/dev/null
+        sleep 2
+        kill -KILL -"$installer_pid" 2>/dev/null
+        rm -f "$installer"
+        rm -rf "$DATA_PATH"/.hermes-clone-* 2>/dev/null
+        if [ "$fresh_install" = "1" ]; then
+            # Nothing existed before this install: remove everything it made.
+            rm -rf "$DATA_PATH"
+            log_msg "Removed partial install data: $DATA_PATH"
+        fi
+        exit 143
+    }
+    trap 'cancel_install signal' TERM INT HUP
     local rc=0
+    while kill -0 "$installer_pid" 2>/dev/null; do
+        if ! kill -0 "$parent_pid" 2>/dev/null; then
+            cancel_install "parent gone"
+        fi
+        if [ -n "$payload_dir" ] && [ ! -d "$payload_dir" ]; then
+            cancel_install "payload removed"
+        fi
+        sleep 2
+    done
     wait "$installer_pid" || rc=$?
-    trap - TERM INT
+    trap - TERM INT HUP
     if [ "$rc" -ne 0 ]; then
         rm -f "$installer"
+        rm -rf "$DATA_PATH"/.hermes-clone-* 2>/dev/null
         fail "Hermes 安装失败（退出码 $rc），详见日志 $LOG_FILE"
     fi
     rm -f "$installer"
