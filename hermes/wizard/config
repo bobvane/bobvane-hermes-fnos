@@ -74,47 +74,94 @@
       {
         "type": "select",
         "field": "wizard_github_accel",
-        "label": "GitHub 加速",
+        "label": "GitHub 地址代理",
         "initValue": "none",
         "options": [
           {
-            "label": "不使用加速",
+            "label": "禁用",
             "value": "none"
           },
           {
-            "label": "testingcf.jsdelivr.net（jsDelivr Cloudflare）",
-            "value": "testingcf"
+            "label": "https://fastly.jsdelivr.net/",
+            "value": "fastly.jsdelivr.net"
           },
           {
-            "label": "fastly.jsdelivr.net（jsDelivr Fastly）",
-            "value": "fastly"
+            "label": "https://testingcf.jsdelivr.net/",
+            "value": "testingcf.jsdelivr.net"
           },
           {
-            "label": "gcore.jsdelivr.net（jsDelivr Gcore）",
-            "value": "gcore"
+            "label": "https://cdn.jsdelivr.net/",
+            "value": "cdn.jsdelivr.net"
           },
           {
-            "label": "cdn.jsdelivr.net（jsDelivr 通用）",
-            "value": "cdn"
+            "label": "https://github.chenc.dev/",
+            "value": "github.chenc.dev"
           },
           {
-            "label": "quantil.jsdelivr.net（jsDelivr Quantil）",
-            "value": "quantil"
+            "label": "https://xsadwsd.kdns.fr/",
+            "value": "xsadwsd.kdns.fr"
           },
           {
-            "label": "gh-proxy.com（前缀镜像，可加速克隆）",
+            "label": "https://cdn.akaere.online/",
+            "value": "cdn.akaere.online"
+          },
+          {
+            "label": "https://githubproxy.gohj99.site/",
+            "value": "githubproxy.gohj99.site"
+          },
+          {
+            "label": "https://gh-proxy.com/",
             "value": "gh-proxy.com"
           },
           {
-            "label": "cdn.gh-proxy.org（前缀镜像，可加速克隆）",
-            "value": "cdn.gh-proxy.org"
+            "label": "https://gh.acmsz.top/",
+            "value": "gh.acmsz.top"
           },
           {
-            "label": "ghp.keleyaa.com（前缀镜像，可加速克隆）",
-            "value": "ghp.keleyaa.com"
+            "label": "https://git.yylx.win/",
+            "value": "git.yylx.win"
+          },
+          {
+            "label": "https://gh.b52m.cn/",
+            "value": "gh.b52m.cn"
+          },
+          {
+            "label": "https://ghm.078465.xyz/",
+            "value": "ghm.078465.xyz"
+          },
+          {
+            "label": "https://gh.sixyin.com/",
+            "value": "gh.sixyin.com"
+          },
+          {
+            "label": "https://ghproxy.felicity.land/",
+            "value": "ghproxy.felicity.land"
+          },
+          {
+            "label": "https://cfgh.ikgy.top/",
+            "value": "cfgh.ikgy.top"
+          },
+          {
+            "label": "https://github.tbap.top/",
+            "value": "github.tbap.top"
+          },
+          {
+            "label": "https://gh.jjj.gv.uy/",
+            "value": "gh.jjj.gv.uy"
+          },
+          {
+            "label": "自定义（填下面一栏）",
+            "value": "custom"
           }
         ],
-        "helpText": "像 OpenClash 的 GitHub 地址修改。jsDelivr 节点加速 raw 文件；前缀镜像可加速 git 克隆。也可以不选，改填下面的自定义代理。"
+        "helpText": "和 OpenClash 一样的 GitHub 地址代理列表。前缀镜像可加速 git 克隆，jsDelivr 节点加速 raw 文件。选自定义时填下一栏。"
+      },
+      {
+        "type": "text",
+        "field": "wizard_github_accel_custom",
+        "label": "自定义 GitHub 地址代理",
+        "initValue": "",
+        "helpText": "上面选「自定义」时填这里，如 https://gh.example.com/（前缀镜像格式）。"
       },
       {
         "type": "text",

@@ -19,6 +19,7 @@ PROXY_URL=""
 WEBAPP_USERNAME="admin"
 LANGUAGE="zh"
 GITHUB_ACCEL="none"
+GITHUB_ACCEL_CUSTOM=""
 
 mkdir -p "$TRIM_PKGVAR" 2>/dev/null || true
 
@@ -86,6 +87,7 @@ save_settings() {
         printf 'WEBAPP_USERNAME=%s\n' "$WEBAPP_USERNAME"
         printf 'LANGUAGE=%s\n' "$LANGUAGE"
         printf 'GITHUB_ACCEL=%s\n' "$GITHUB_ACCEL"
+        printf 'GITHUB_ACCEL_CUSTOM=%s\n' "$GITHUB_ACCEL_CUSTOM"
     } > "$tmp" || fail "无法写入设置文件 $SETTINGS_FILE"
     chmod 600 "$tmp"
     mv "$tmp" "$SETTINGS_FILE"
@@ -105,6 +107,7 @@ load_settings() {
             WEBAPP_USERNAME) WEBAPP_USERNAME="$value" ;;
             LANGUAGE) LANGUAGE="$value" ;;
             GITHUB_ACCEL) GITHUB_ACCEL="$value" ;;
+            GITHUB_ACCEL_CUSTOM) GITHUB_ACCEL_CUSTOM="$value" ;;
         esac
     done < "$SETTINGS_FILE"
 }
@@ -118,6 +121,7 @@ apply_wizard_values() {
     [ -n "${wizard_webapp_username:-}" ] && WEBAPP_USERNAME="$wizard_webapp_username"
     [ -n "${wizard_language:-}" ] && LANGUAGE="$wizard_language"
     [ -n "${wizard_github_accel:-}" ] && GITHUB_ACCEL="$wizard_github_accel"
+    [ -n "${wizard_github_accel_custom+x}" ] && GITHUB_ACCEL_CUSTOM="$wizard_github_accel_custom"
     # Proxy may be explicitly cleared in the config wizard.
     if [ -n "${wizard_proxy_url+x}" ]; then
         PROXY_URL="$wizard_proxy_url"
@@ -172,6 +176,29 @@ validate_all() {
     case "$WEBAPP_USERNAME" in
         ""|*" "*|*";"*|*"|"*|*'$'*|*'`'*|*'"'*|*"'"*)
             fail "Webapp 用户名不合法：$WEBAPP_USERNAME" ;;
+    esac
+}
+
+# GitHub address proxy (same list as OpenClash). Prefix mirrors accelerate
+# git clone via url.insteadOf; jsDelivr nodes accelerate raw files.
+apply_accel() {
+    local accel="$GITHUB_ACCEL"
+    [ "$accel" = "custom" ] && accel="$GITHUB_ACCEL_CUSTOM"
+    case "$accel" in
+        none|"") ;;
+        *.jsdelivr.net)
+            export HERMES_GITHUB_CDN="https://${accel}"
+            log_msg "GitHub CDN: $HERMES_GITHUB_CDN (raw files)"
+            ;;
+        *)
+            local mirror="${accel#https://}"; mirror="${mirror%/}"
+            export GIT_CONFIG_COUNT=2
+            export GIT_CONFIG_KEY_0="url.https://${mirror}/https://github.com/.insteadOf"
+            export GIT_CONFIG_VALUE_0="https://github.com/"
+            export GIT_CONFIG_KEY_1="url.https://${mirror}/https://raw.githubusercontent.com/.insteadOf"
+            export GIT_CONFIG_VALUE_1="https://raw.githubusercontent.com/"
+            log_msg "GitHub mirror: https://${mirror}/ (git clone + raw)"
+            ;;
     esac
 }
 
