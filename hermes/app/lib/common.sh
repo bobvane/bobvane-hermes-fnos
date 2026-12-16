@@ -265,6 +265,26 @@ install_hermes() {
     local parent_pid=$PPID payload_dir=""
     case "$0" in */payload/cmd/*) payload_dir="${0%%/payload/cmd/*}" ;; esac
     log_msg "Installer pid=$installer_pid parent=$parent_pid payload=${payload_dir:-none} fresh=$fresh_install"
+    # Independent watchdog (own session): fnOS cancel may kill
+    # install_callback itself after a delay, so cleanup cannot rely on it.
+    # Watchdog waits for payload removal or callback death while installer
+    # still runs, then kills installer group and cleans partials.
+    if [ -n "$payload_dir" ]; then
+        setsid bash -c '
+            installer_pid="$1"; payload_dir="$2"; data_path="$3"; fresh="$4"; log_file="$5"; callback_pid="$6"
+            while kill -0 "$installer_pid" 2>/dev/null; do
+                if [ ! -d "$payload_dir" ] || ! kill -0 "$callback_pid" 2>/dev/null; then
+                    echo "$(date "+%F %T") - Watchdog: install cancelled, killing installer group $installer_pid" >> "$log_file"
+                    kill -TERM -"$installer_pid" 2>/dev/null; sleep 2; kill -KILL -"$installer_pid" 2>/dev/null
+                    rm -rf "$data_path"/.hermes-clone-* 2>/dev/null
+                    if [ "$fresh" = "1" ]; then rm -rf "$data_path"; echo "$(date "+%F %T") - Watchdog: removed partial data $data_path" >> "$log_file"; fi
+                    exit 0
+                fi
+                sleep 2
+            done
+        ' _ "$installer_pid" "$payload_dir" "$DATA_PATH" "$fresh_install" "$LOG_FILE" "$$" >/dev/null 2>&1 &
+        log_msg "Cancel watchdog started (pid $!)."
+    fi
     cancel_install() {
         log_msg "Install cancelled ($1), stopping installer and cleaning partial files."
         kill -TERM -"$installer_pid" 2>/dev/null

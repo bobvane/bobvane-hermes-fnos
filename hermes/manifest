@@ -1,5 +1,5 @@
 appname=hermes
-version=0.3.1
+version=0.3.2
 display_name=Hermes
 desc=Hermes Agent 原生安装（root 运行，非 Docker）。桌面图标打开 Hermes Webapp。仅供自用，请勿将端口暴露到公网。
 source=thirdparty
