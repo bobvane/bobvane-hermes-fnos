@@ -12,9 +12,15 @@ if [ "$(normalize_bool "${wizard_update_hermes:-true}")" != "true" ]; then
 fi
 
 hermes_installed || fail "Hermes 尚未安装，无法更新。"
+# fnOS volumes often mount files 0755; ignore executable-bit changes so
+# `hermes update` stashes/cleans only real edits.
+if [ -d "$DATA_PATH/hermes-agent/.git" ]; then
+    git -C "$DATA_PATH/hermes-agent" config core.fileMode false \
+        || log_msg "WARNING: 设置 hermes-agent core.fileMode=false 失败。"
+fi
 backup_config || log_msg "WARNING: config backup failed, continuing update."
 log_msg "Updating Hermes (channel=$CHANNEL)..."
-if ! run_hermes update >> "$LOG_FILE" 2>&1; then
+if ! run_hermes update --yes >> "$LOG_FILE" 2>&1; then
     fail "Hermes 更新失败，旧版本仍可用；配置备份在 $DATA_PATH/backups/，详见 $LOG_FILE"
 fi
 # Re-assert Webapp settings in case update reset them.

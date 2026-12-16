@@ -78,9 +78,9 @@
       {
         "type": "text",
         "field": "wizard_proxy_host",
-        "label": "代理地址 http://",
+        "label": "代理地址（只填 IP 或域名）",
         "initValue": "",
-        "helpText": "只填 IP 或域名，如 192.168.2.5。不用填 http:// 和端口。不填=直连。"
+        "helpText": "只填 IP 或域名，如 192.168.2.5，不用填 http:// 和端口。不填=直连。"
       },
       {
         "type": "text",

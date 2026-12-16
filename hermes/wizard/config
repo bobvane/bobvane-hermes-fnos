@@ -74,9 +74,9 @@
       {
         "type": "text",
         "field": "wizard_proxy_host",
-        "label": "代理地址 http://",
+        "label": "代理地址（只填 IP 或域名）",
         "initValue": "",
-        "helpText": "只填 IP 或域名，如 192.168.2.5。不用填 http:// 和端口。不填=直连。"
+        "helpText": "留空=保持当前代理设置；只填 IP 或域名，如 192.168.2.5，不用填 http:// 和端口。要改为直连请打开下面的“清除代理”开关。"
       },
       {
         "type": "text",
@@ -84,6 +84,13 @@
         "label": "代理端口",
         "initValue": "7890",
         "helpText": "代理端口，如 7890。"
+      },
+      {
+        "type": "switch",
+        "field": "wizard_proxy_clear",
+        "label": "清除代理（改为直连）",
+        "initValue": "false",
+        "helpText": "开启后忽略上面的代理地址和端口，保存后删除已配置的代理，Hermes 改为直连。"
       },
       {
         "type": "select",

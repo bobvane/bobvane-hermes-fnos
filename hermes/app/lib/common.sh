@@ -8,7 +8,6 @@ LOG_FILE="${TRIM_PKGVAR}/app.log"
 PID_FILE="${TRIM_PKGVAR}/app.pid"
 STOP_FLAG="${TRIM_PKGVAR}/.stop"
 SETTINGS_FILE="${TRIM_PKGVAR}/settings.env"
-PENDING_PASSWORD_FILE="${TRIM_PKGVAR}/.pending_password"
 
 # Defaults, overridden by settings.env / wizard values.
 DATA_PATH="/vol1/hermes"
@@ -19,8 +18,6 @@ SKIP_BROWSER="false"
 PROXY_URL=""
 WEBAPP_USERNAME="admin"
 LANGUAGE="zh"
-GITHUB_ACCEL="none"
-GITHUB_ACCEL_CUSTOM=""
 
 mkdir -p "$TRIM_PKGVAR" 2>/dev/null || true
 
@@ -87,8 +84,6 @@ save_settings() {
         printf 'PROXY_URL=%s\n' "$PROXY_URL"
         printf 'WEBAPP_USERNAME=%s\n' "$WEBAPP_USERNAME"
         printf 'LANGUAGE=%s\n' "$LANGUAGE"
-        printf 'GITHUB_ACCEL=%s\n' "$GITHUB_ACCEL"
-        printf 'GITHUB_ACCEL_CUSTOM=%s\n' "$GITHUB_ACCEL_CUSTOM"
     } > "$tmp" || fail "无法写入设置文件 $SETTINGS_FILE"
     chmod 600 "$tmp"
     mv "$tmp" "$SETTINGS_FILE"
@@ -107,13 +102,14 @@ load_settings() {
             PROXY_URL) PROXY_URL="$value" ;;
             WEBAPP_USERNAME) WEBAPP_USERNAME="$value" ;;
             LANGUAGE) LANGUAGE="$value" ;;
-            GITHUB_ACCEL) GITHUB_ACCEL="$value" ;;
-            GITHUB_ACCEL_CUSTOM) GITHUB_ACCEL_CUSTOM="$value" ;;
         esac
     done < "$SETTINGS_FILE"
 }
 
 # Apply wizard env vars (only non-empty ones) on top of current values.
+# NOTE: the proxy host field only overrides when non-empty, so a config-wizard
+# run with the field left blank keeps the existing proxy. Clearing the proxy
+# requires the explicit "清除代理" switch (wizard_proxy_clear=true).
 apply_wizard_values() {
     [ -n "${wizard_data_path:-}" ] && DATA_PATH="$wizard_data_path"
     [ -n "${wizard_workspace_path:-}" ] && WORKSPACE_PATH="$wizard_workspace_path"
@@ -121,19 +117,32 @@ apply_wizard_values() {
     [ -n "${wizard_channel:-}" ] && CHANNEL="$wizard_channel"
     [ -n "${wizard_webapp_username:-}" ] && WEBAPP_USERNAME="$wizard_webapp_username"
     [ -n "${wizard_language:-}" ] && LANGUAGE="$wizard_language"
-    [ -n "${wizard_github_accel:-}" ] && GITHUB_ACCEL="$wizard_github_accel"
-    [ -n "${wizard_github_accel_custom+x}" ] && GITHUB_ACCEL_CUSTOM="$wizard_github_accel_custom"
-    # Proxy may be explicitly cleared in the config wizard.
-    if [ -n "${wizard_proxy_url+x}" ]; then
-        PROXY_URL="$wizard_proxy_url"
-    fi
-    # Split host/port fields (http:// fixed): compose PROXY_URL.
-    if [ -n "${wizard_proxy_host+x}" ]; then
-        if [ -n "$wizard_proxy_host" ]; then
-            PROXY_URL="http://${wizard_proxy_host}:${wizard_proxy_port:-7890}"
-        else
-            PROXY_URL=""
+    if [ -n "${wizard_proxy_host:-}" ]; then
+        local host="$wizard_proxy_host" port="${wizard_proxy_port:-7890}"
+        # Tolerate a pasted full URL (http://host:port/): strip scheme and path.
+        host="${host#http://}"; host="${host#https://}"
+        host="${host#socks5h://}"; host="${host#socks5://}"
+        host="${host%%/*}"; host="${host%/}"
+        # If the user put "host:port" in the host field, split it.
+        case "$host" in
+            *:*)
+                port="${host##*:}"; host="${host%:*}"
+                ;;
+        esac
+        case "$host" in
+            ''|*[!A-Za-z0-9._-]*)
+                fail "代理地址只填 IP 或域名（如 192.168.2.5），不要带 http://、端口、路径或空格，收到：$wizard_proxy_host" ;;
+        esac
+        case "$port" in
+            ''|*[!0-9]*) fail "代理端口必须是数字，收到：$port" ;;
+        esac
+        if [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+            fail "代理端口必须在 1-65535 之间，收到：$port"
         fi
+        PROXY_URL="http://${host}:${port}"
+    fi
+    if [ "$(normalize_bool "${wizard_proxy_clear:-false}")" = "true" ]; then
+        PROXY_URL=""
     fi
     if [ -n "${wizard_install_browser:-}" ]; then
         if [ "$(normalize_bool "$wizard_install_browser")" = "true" ]; then
@@ -161,6 +170,8 @@ validate_proxy() {
 
 # Export proxy env for installer / hermes / gateway children.
 apply_proxy() {
+    # Clean any leftover git URL-rewrite env from older wrapper versions.
+    unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 GIT_CONFIG_KEY_1 GIT_CONFIG_VALUE_1
     if [ -n "$PROXY_URL" ]; then
         # Log proxy endpoint with credentials masked, for diagnosis.
         log_msg "Using proxy: $(printf '%s' "$PROXY_URL" | sed -E 's#(://)[^/@]*@#\1***@#')"
@@ -178,6 +189,7 @@ apply_proxy() {
 validate_all() {
     validate_path "$DATA_PATH" "数据目录"
     validate_path "$WORKSPACE_PATH" "工作目录"
+    [ "$DATA_PATH" = "$WORKSPACE_PATH" ] && fail "数据目录和工作目录不能是同一个目录。"
     validate_port "$WEBAPP_PORT"
     validate_channel "$CHANNEL"
     SKIP_BROWSER="$(normalize_bool "$SKIP_BROWSER")"
@@ -188,27 +200,23 @@ validate_all() {
     esac
 }
 
-# GitHub address proxy (same list as OpenClash). Prefix mirrors accelerate
-# git clone via url.insteadOf; jsDelivr nodes accelerate raw files.
-apply_accel() {
-    local accel="$GITHUB_ACCEL"
-    [ "$accel" = "custom" ] && accel="$GITHUB_ACCEL_CUSTOM"
-    case "$accel" in
-        none|"") ;;
-        *.jsdelivr.net)
-            export HERMES_GITHUB_CDN="https://${accel}"
-            log_msg "GitHub CDN: $HERMES_GITHUB_CDN (raw files)"
-            ;;
-        *)
-            local mirror="${accel#https://}"; mirror="${mirror%/}"
-            export GIT_CONFIG_COUNT=2
-            export GIT_CONFIG_KEY_0="url.https://${mirror}/https://github.com/.insteadOf"
-            export GIT_CONFIG_VALUE_0="https://github.com/"
-            export GIT_CONFIG_KEY_1="url.https://${mirror}/https://raw.githubusercontent.com/.insteadOf"
-            export GIT_CONFIG_VALUE_1="https://raw.githubusercontent.com/"
-            log_msg "GitHub mirror: https://${mirror}/ (git clone + raw)"
-            ;;
+# Delete the Hermes data dir. If the workspace lives inside it (the default
+# layout), keep the workspace and delete everything else.
+remove_data_dir() {
+    local data="$1" ws="${2:-}" keep_top="" entry
+    case "$ws" in
+        "$data"/*) keep_top="${ws#"$data"/}"; keep_top="${keep_top%%/*}" ;;
     esac
+    if [ -z "$keep_top" ]; then
+        rm -rf -- "$data"
+        return 0
+    fi
+    for entry in "$data"/.[!.]* "$data"/..?* "$data"/*; do
+        [ -e "$entry" ] || [ -L "$entry" ] || continue
+        [ "$(basename "$entry")" = "$keep_top" ] && continue
+        rm -rf -- "$entry"
+    done
+    log_msg "Uninstall: kept workspace inside data dir: $ws"
 }
 
 # --- hermes invocation -------------------------------------------------------
@@ -235,7 +243,6 @@ hermes_installed() {
 # Download and run the official installer (idempotent).
 install_hermes() {
     apply_proxy
-    apply_accel
     if hermes_installed; then
         log_msg "Hermes already installed in $DATA_PATH, skipping installer."
         return 0
@@ -325,6 +332,12 @@ install_hermes() {
     fi
     rm -f "$installer"
     hermes_installed || fail "Hermes 安装后未找到可执行文件 $DATA_PATH/hermes-agent/.hermes/bin/hermes，详见 $LOG_FILE"
+    # fnOS volumes often mount files 0755; telling git to ignore the executable
+    # bit keeps `hermes update` from seeing thousands of mode-only changes.
+    if [ -d "$DATA_PATH/hermes-agent/.git" ]; then
+        git -C "$DATA_PATH/hermes-agent" config core.fileMode false \
+            || log_msg "WARNING: 设置 hermes-agent core.fileMode=false 失败。"
+    fi
     log_msg "Hermes installed."
 }
 
@@ -380,19 +393,4 @@ main_script() {
     else
         printf '%s' "/var/apps/hermes/cmd/main"
     fi
-}
-
-# First-start background install: install_callback returns in seconds
-# (fnOS cancel only works before callback), supervisor does the long work.
-ensure_installed() {
-    if hermes_installed && [ ! -f "$PENDING_PASSWORD_FILE" ]; then
-        return 0
-    fi
-    log_msg "Background install starting (clone/build may take minutes)..."
-    install_hermes
-    local pw=""
-    [ -f "$PENDING_PASSWORD_FILE" ] && pw="$(cat "$PENDING_PASSWORD_FILE")"
-    configure_webapp "$pw"
-    rm -f "$PENDING_PASSWORD_FILE"
-    log_msg "Background install finished. Open Hermes icon and sign in."
 }

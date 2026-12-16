@@ -14,7 +14,8 @@ if [ "${wizard_uninstall_data:-keep}" = "delete" ]; then
         /vol[0-9]/*)
             if [ -d "$DATA_PATH/hermes-agent" ] || [ -f "$DATA_PATH/config.yaml" ] || [ "$(basename "$DATA_PATH")" = "hermes" ]; then
                 log_msg "Uninstall: deleting Hermes data directory $DATA_PATH"
-                rm -rf -- "$DATA_PATH"
+                # Keeps the workspace when it lives inside the data dir (default).
+                remove_data_dir "$DATA_PATH" "${WORKSPACE_PATH:-}"
             else
                 log_msg "Uninstall: $DATA_PATH does not look like Hermes data, not deleting."
             fi
@@ -23,22 +24,19 @@ if [ "${wizard_uninstall_data:-keep}" = "delete" ]; then
             log_msg "Uninstall: refusing to delete non-volume path $DATA_PATH"
             ;;
     esac
+
+    # Also remove fnOS per-app directories (@appshare/@apphome/@appmeta/
+    # @appdata/...), which fnOS leaves behind on uninstall. @appcenter is
+    # fnOS-managed install dir, removed by fnOS itself.
+    for share in ${TRIM_DATA_SHARE_PATHS:-} /vol[0-9]/@*/hermes /vol[0-9]/@*/hermes.*; do
+        case "$share" in
+            /vol[0-9]/@appcenter/*) ;;
+            /vol[0-9]/@*/hermes|/vol[0-9]/@*/hermes.*)
+                [ -e "$share" ] && rm -rf -- "$share"
+                ;;
+        esac
+    done
 else
     log_msg "Uninstall: keeping Hermes data in $DATA_PATH"
-fi
-if [ "${wizard_uninstall_data:-keep}" = "delete" ]; then
-
-
-# Also remove fnOS per-app directories (@appshare/@apphome/@appmeta/
-# @appdata/...), which fnOS leaves behind on uninstall. @appcenter is
-# fnOS-managed install dir, removed by fnOS itself.
-for share in ${TRIM_DATA_SHARE_PATHS:-} /vol[0-9]/@*/hermes /vol[0-9]/@*/hermes.*; do
-    case "$share" in
-        /vol[0-9]/@appcenter/*) ;;
-        /vol[0-9]/@*/hermes|/vol[0-9]/@*/hermes.*)
-            [ -e "$share" ] && rm -rf -- "$share"
-            ;;
-    esac
-done
 fi
 exit 0
