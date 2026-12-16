@@ -33,7 +33,6 @@ start_app() {
         log_msg "Hermes gateway already running (pid $(read_pid))."
         return 0
     fi
-    hermes_installed || fail "Hermes 尚未安装（$DATA_PATH 下无可执行文件）。请重新安装应用，或 SSH 手动安装。"
     rm -f "$STOP_FLAG"
     log_msg "Starting Hermes gateway (HERMES_HOME=$DATA_PATH port=$WEBAPP_PORT)..."
     # Supervisor loop: restart on crash unless stop was requested.
@@ -42,6 +41,11 @@ start_app() {
         . "$1/lib/common.sh"
         load_settings
         apply_proxy
+        while [ ! -f "$STOP_FLAG" ]; do
+            ensure_installed && break
+            log_msg "Background install failed, retry in 60s (check proxy/accel settings)."
+            sleep 60
+        done
         cd "$WORKSPACE_PATH" 2>/dev/null || cd /
         while [ ! -f "$STOP_FLAG" ]; do
             HOME=/root HERMES_HOME="$DATA_PATH" PATH="/root/.local/bin:$PATH" \
@@ -60,7 +64,7 @@ start_app() {
     printf '%s' "$pid" > "$PID_FILE"
     # Wait for the Webapp port (first start may build the web bundle).
     local i=0
-    while [ "$i" -lt 60 ]; do
+    while [ "$i" -lt 15 ]; do
         if port_listening; then
             log_msg "Hermes Webapp listening on port $WEBAPP_PORT (pid $pid)."
             return 0
@@ -70,7 +74,7 @@ start_app() {
         i=$((i + 1))
     done
     if check_process "$pid"; then
-        log_msg "WARNING: gateway running but port $WEBAPP_PORT not listening after 60s; see $LOG_FILE"
+        log_msg "Supervisor running (installing or starting); port $WEBAPP_PORT not listening yet, see $LOG_FILE"
         return 0
     fi
     rm -f "$PID_FILE"

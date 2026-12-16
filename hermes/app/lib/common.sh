@@ -8,6 +8,7 @@ LOG_FILE="${TRIM_PKGVAR}/app.log"
 PID_FILE="${TRIM_PKGVAR}/app.pid"
 STOP_FLAG="${TRIM_PKGVAR}/.stop"
 SETTINGS_FILE="${TRIM_PKGVAR}/settings.env"
+PENDING_PASSWORD_FILE="${TRIM_PKGVAR}/.pending_password"
 
 # Defaults, overridden by settings.env / wizard values.
 DATA_PATH="/vol1/hermes"
@@ -375,4 +376,19 @@ main_script() {
     else
         printf '%s' "/var/apps/hermes/cmd/main"
     fi
+}
+
+# First-start background install: install_callback returns in seconds
+# (fnOS cancel only works before callback), supervisor does the long work.
+ensure_installed() {
+    if hermes_installed && [ ! -f "$PENDING_PASSWORD_FILE" ]; then
+        return 0
+    fi
+    log_msg "Background install starting (clone/build may take minutes)..."
+    install_hermes
+    local pw=""
+    [ -f "$PENDING_PASSWORD_FILE" ] && pw="$(cat "$PENDING_PASSWORD_FILE")"
+    configure_webapp "$pw"
+    rm -f "$PENDING_PASSWORD_FILE"
+    log_msg "Background install finished. Open Hermes icon and sign in."
 }
