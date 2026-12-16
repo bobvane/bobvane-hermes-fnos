@@ -113,7 +113,6 @@ apply_wizard_values() {
     if [ -n "${wizard_install_browser:-}" ]; then
         if [ "$(normalize_bool "$wizard_install_browser")" = "true" ]; then
             SKIP_BROWSER="false"
-PROXY_URL=""
         else
             SKIP_BROWSER="true"
         fi
