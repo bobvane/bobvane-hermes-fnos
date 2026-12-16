@@ -26,4 +26,16 @@ if [ "${wizard_uninstall_data:-keep}" = "delete" ]; then
 else
     log_msg "Uninstall: keeping Hermes data in $DATA_PATH"
 fi
+if [ "${wizard_uninstall_data:-keep}" = "delete" ]; then
+
+# Also remove fnOS data-share directories for this app (@appshare etc.),
+# which fnOS itself leaves behind on uninstall.
+for share in ${TRIM_DATA_SHARE_PATHS:-} /vol[0-9]/@appshare/hermes /vol[0-9]/@appdata/hermes; do
+    case "$share" in
+        /vol[0-9]/@*/hermes)
+            [ -d "$share" ] && rm -rf -- "$share"
+            ;;
+    esac
+done
+fi
 exit 0
