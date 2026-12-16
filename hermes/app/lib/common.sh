@@ -243,7 +243,8 @@ install_hermes() {
     local installer
     installer="$(mktemp /tmp/hermes-install.XXXXXX.sh)" || fail "无法创建临时文件"
     log_msg "Downloading official Hermes installer..."
-    if ! curl -fsSL --connect-timeout 15 --retry 3 -o "$installer" "https://hermesagent.com/install.sh"; then
+    log_msg "Wizard proxy host=[${wizard_proxy_host:-}] port=[${wizard_proxy_port:-}] composed=[$PROXY_URL]"
+    if ! curl -fsSL --connect-timeout 15 --retry 3 -o "$installer" "https://hermesagent.com/install.sh" 2>>"$LOG_FILE"; then
         rm -f "$installer"
         fail "下载 Hermes 官方安装脚本失败（检查 NAS 网络，或在向导里填代理地址）。手动重试：curl -fsSL https://hermesagent.com/install.sh"
     fi
