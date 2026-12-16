@@ -141,6 +141,8 @@ validate_proxy() {
 # Export proxy env for installer / hermes / gateway children.
 apply_proxy() {
     if [ -n "$PROXY_URL" ]; then
+        # Log proxy endpoint with credentials masked, for diagnosis.
+        log_msg "Using proxy: $(printf '%s' "$PROXY_URL" | sed -E 's#(://)[^/@]*@#\1***@#')"
         export http_proxy="$PROXY_URL" https_proxy="$PROXY_URL" all_proxy="$PROXY_URL"
         export HTTP_PROXY="$PROXY_URL" HTTPS_PROXY="$PROXY_URL" ALL_PROXY="$PROXY_URL"
         export no_proxy="localhost,127.0.0.1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12"
