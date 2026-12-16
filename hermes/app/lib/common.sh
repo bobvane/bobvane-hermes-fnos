@@ -15,6 +15,7 @@ WORKSPACE_PATH="/vol1/hermes/workspace"
 WEBAPP_PORT="9120"
 CHANNEL="stable"
 SKIP_BROWSER="false"
+PROXY_URL=""
 
 mkdir -p "$TRIM_PKGVAR" 2>/dev/null || true
 
@@ -78,6 +79,7 @@ save_settings() {
         printf 'WEBAPP_PORT=%s\n' "$WEBAPP_PORT"
         printf 'CHANNEL=%s\n' "$CHANNEL"
         printf 'SKIP_BROWSER=%s\n' "$SKIP_BROWSER"
+        printf 'PROXY_URL=%s\n' "$PROXY_URL"
     } > "$tmp" || fail "无法写入设置文件 $SETTINGS_FILE"
     chmod 600 "$tmp"
     mv "$tmp" "$SETTINGS_FILE"
@@ -93,6 +95,7 @@ load_settings() {
             WEBAPP_PORT) WEBAPP_PORT="$value" ;;
             CHANNEL) CHANNEL="$value" ;;
             SKIP_BROWSER) SKIP_BROWSER="$value" ;;
+            PROXY_URL) PROXY_URL="$value" ;;
         esac
     done < "$SETTINGS_FILE"
 }
@@ -103,12 +106,39 @@ apply_wizard_values() {
     [ -n "${wizard_workspace_path:-}" ] && WORKSPACE_PATH="$wizard_workspace_path"
     [ -n "${wizard_port:-}" ] && WEBAPP_PORT="$wizard_port"
     [ -n "${wizard_channel:-}" ] && CHANNEL="$wizard_channel"
+    # Proxy may be explicitly cleared in the config wizard.
+    if [ -n "${wizard_proxy_url+x}" ]; then
+        PROXY_URL="$wizard_proxy_url"
+    fi
     if [ -n "${wizard_install_browser:-}" ]; then
         if [ "$(normalize_bool "$wizard_install_browser")" = "true" ]; then
             SKIP_BROWSER="false"
+PROXY_URL=""
         else
             SKIP_BROWSER="true"
         fi
+    fi
+}
+
+validate_proxy() {
+    case "$PROXY_URL" in
+        '') ;;
+        http://*|https://*|socks5://*|socks5h://*) ;;
+        *) fail "代理地址必须以 http://、https:// 或 socks5:// 开头，收到：$PROXY_URL" ;;
+    esac
+    case "$PROXY_URL" in
+        *" "*|*";"*|*"|"*|*'$'*|*'`'*|*'"'*|*"'"*)
+            fail "代理地址含有非法字符：$PROXY_URL" ;;
+    esac
+}
+
+# Export proxy env for installer / hermes / gateway children.
+apply_proxy() {
+    if [ -n "$PROXY_URL" ]; then
+        export http_proxy="$PROXY_URL" https_proxy="$PROXY_URL" all_proxy="$PROXY_URL"
+        export HTTP_PROXY="$PROXY_URL" HTTPS_PROXY="$PROXY_URL" ALL_PROXY="$PROXY_URL"
+        export no_proxy="localhost,127.0.0.1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12"
+        export NO_PROXY="$no_proxy"
     fi
 }
 
@@ -118,6 +148,7 @@ validate_all() {
     validate_port "$WEBAPP_PORT"
     validate_channel "$CHANNEL"
     SKIP_BROWSER="$(normalize_bool "$SKIP_BROWSER")"
+    validate_proxy
 }
 
 # --- hermes invocation -------------------------------------------------------
@@ -132,6 +163,7 @@ hermes_bin() {
 }
 
 run_hermes() {
+    apply_proxy
     HOME=/root HERMES_HOME="$DATA_PATH" PATH="/root/.local/bin:$PATH" \
         "$(hermes_bin)" "$@"
 }
@@ -142,6 +174,7 @@ hermes_installed() {
 
 # Download and run the official installer (idempotent).
 install_hermes() {
+    apply_proxy
     if hermes_installed; then
         log_msg "Hermes already installed in $DATA_PATH, skipping installer."
         return 0
@@ -152,7 +185,7 @@ install_hermes() {
     log_msg "Downloading official Hermes installer..."
     if ! curl -fsSL --retry 3 -o "$installer" "https://hermesagent.com/install.sh"; then
         rm -f "$installer"
-        fail "下载 Hermes 官方安装脚本失败（检查 NAS 网络/代理）。手动重试：curl -fsSL https://hermesagent.com/install.sh"
+        fail "下载 Hermes 官方安装脚本失败（检查 NAS 网络，或在向导里填代理地址）。手动重试：curl -fsSL https://hermesagent.com/install.sh"
     fi
     local args=(--non-interactive --no-gateway-service --channel "$CHANNEL" --hermes-home "$DATA_PATH")
     [ "$SKIP_BROWSER" = "true" ] && args+=(--skip-browser)

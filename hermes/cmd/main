@@ -41,6 +41,7 @@ start_app() {
     setsid bash -c '
         . "$1/lib/common.sh"
         load_settings
+        apply_proxy
         cd "$WORKSPACE_PATH" 2>/dev/null || cd /
         while [ ! -f "$STOP_FLAG" ]; do
             HOME=/root HERMES_HOME="$DATA_PATH" PATH="/root/.local/bin:$PATH" \
