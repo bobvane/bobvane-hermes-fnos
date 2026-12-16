@@ -192,9 +192,6 @@ validate_all() {
 # git clone via url.insteadOf; jsDelivr nodes accelerate raw files.
 apply_accel() {
     local accel="$GITHUB_ACCEL"
-        done
-        if [ -n "$best" ]; then accel="$best"; log_msg "Auto mirror picked: $best (${best_ms}ms)"; else accel="none"; log_msg "Auto mirror: none reachable, direct"; fi
-    fi
     [ "$accel" = "custom" ] && accel="$GITHUB_ACCEL_CUSTOM"
     case "$accel" in
         none|"") ;;
