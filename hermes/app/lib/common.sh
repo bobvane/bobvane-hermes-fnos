@@ -214,7 +214,7 @@ install_hermes() {
     # cancel button) to the whole group, so cancel stops git/curl children
     # immediately instead of waiting out network timeouts.
     export GIT_TERMINAL_PROMPT=0
-    export GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=30
+    export GIT_HTTP_LOW_SPEED_LIMIT=100 GIT_HTTP_LOW_SPEED_TIME=180
     setsid env HOME=/root HERMES_HOME="$DATA_PATH" bash "$installer" "${args[@]}" >> "$LOG_FILE" 2>&1 &
     local installer_pid=$!
     trap 'log_msg "Install cancelled, stopping installer process group."; kill -TERM -'"$installer_pid"' 2>/dev/null; sleep 2; kill -KILL -'"$installer_pid"' 2>/dev/null; rm -f "'"$installer"'"; exit 143' TERM INT
