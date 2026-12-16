@@ -148,27 +148,23 @@
           {
             "label": "https://gh.jjj.gv.uy/",
             "value": "gh.jjj.gv.uy"
-          },
-          {
-            "label": "自定义（填下面一栏）",
-            "value": "custom"
           }
         ],
-        "helpText": "和 OpenClash 一样的 GitHub 地址代理列表。前缀镜像可加速 git 克隆，jsDelivr 节点加速 raw 文件。选自定义时填下一栏。"
+        "helpText": "和 OpenClash 一样的 GitHub 地址代理列表。前缀镜像可加速 git 克隆，jsDelivr 节点加速 raw 文件。一般不推荐使用，有自己的代理填下面即可。"
       },
       {
         "type": "text",
-        "field": "wizard_github_accel_custom",
-        "label": "自定义 GitHub 地址代理",
+        "field": "wizard_proxy_host",
+        "label": "代理地址 http://",
         "initValue": "",
-        "helpText": "上面选「自定义」时填这里，如 https://gh.example.com/（前缀镜像格式）。"
+        "helpText": "只填 IP 或域名，如 192.168.2.5。不用填 http:// 和端口。不填=直连。"
       },
       {
         "type": "text",
-        "field": "wizard_proxy_url",
-        "label": "代理地址（可选）",
-        "initValue": "",
-        "helpText": "NAS 直连 GitHub 失败时填，如 http://192.168.2.5:7890（旁路由 OpenClash 混合端口）。安装、更新和 Hermes 联网都会走这个代理。留空为直连。"
+        "field": "wizard_proxy_port",
+        "label": "代理端口",
+        "initValue": "7890",
+        "helpText": "代理端口，如 7890。"
       },
       {
         "type": "select",

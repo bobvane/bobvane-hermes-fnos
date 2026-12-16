@@ -126,6 +126,14 @@ apply_wizard_values() {
     if [ -n "${wizard_proxy_url+x}" ]; then
         PROXY_URL="$wizard_proxy_url"
     fi
+    # Split host/port fields (http:// fixed): compose PROXY_URL.
+    if [ -n "${wizard_proxy_host+x}" ]; then
+        if [ -n "$wizard_proxy_host" ]; then
+            PROXY_URL="http://${wizard_proxy_host}:${wizard_proxy_port:-7890}"
+        else
+            PROXY_URL=""
+        fi
+    fi
     if [ -n "${wizard_install_browser:-}" ]; then
         if [ "$(normalize_bool "$wizard_install_browser")" = "true" ]; then
             SKIP_BROWSER="false"
