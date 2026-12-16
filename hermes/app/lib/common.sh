@@ -11,7 +11,7 @@ SETTINGS_FILE="${TRIM_PKGVAR}/settings.env"
 
 # Defaults, overridden by settings.env / wizard values.
 DATA_PATH="/vol1/hermes"
-WORKSPACE_PATH="/vol1"
+WORKSPACE_PATH="/vol1/hermes/workspace"
 WEBAPP_PORT="9120"
 CHANNEL="stable"
 SKIP_BROWSER="false"
@@ -103,8 +103,12 @@ apply_wizard_values() {
     [ -n "${wizard_workspace_path:-}" ] && WORKSPACE_PATH="$wizard_workspace_path"
     [ -n "${wizard_port:-}" ] && WEBAPP_PORT="$wizard_port"
     [ -n "${wizard_channel:-}" ] && CHANNEL="$wizard_channel"
-    if [ -n "${wizard_skip_browser:-}" ]; then
-        SKIP_BROWSER="$(normalize_bool "$wizard_skip_browser")"
+    if [ -n "${wizard_install_browser:-}" ]; then
+        if [ "$(normalize_bool "$wizard_install_browser")" = "true" ]; then
+            SKIP_BROWSER="false"
+        else
+            SKIP_BROWSER="true"
+        fi
     fi
 }
 

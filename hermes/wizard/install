@@ -23,8 +23,8 @@
         "type": "text",
         "field": "wizard_workspace_path",
         "label": "工作目录",
-        "initValue": "/vol1",
-        "helpText": "Hermes 默认干活的目录。",
+        "initValue": "/vol1/hermes/workspace",
+        "helpText": "Hermes 默认干活的目录。默认放在数据目录下，方便管理和卸载。",
         "rules": [
           {
             "required": true,
@@ -66,9 +66,10 @@
       },
       {
         "type": "switch",
-        "field": "wizard_skip_browser",
-        "label": "跳过浏览器工具 (Chromium)",
-        "initValue": "false"
+        "field": "wizard_install_browser",
+        "label": "安装浏览器工具 (Chromium)",
+        "initValue": "true",
+        "helpText": "默认安装，Hermes 可交互式浏览网页。关掉可省下载时间和空间，之后可补装。"
       },
       {
         "type": "password",
