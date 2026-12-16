@@ -304,11 +304,15 @@ install_hermes() {
     trap 'cancel_install signal' TERM INT HUP
     local rc=0
     while kill -0 "$installer_pid" 2>/dev/null; do
-        if ! kill -0 "$parent_pid" 2>/dev/null; then
-            cancel_install "parent gone"
-        fi
-        if [ -n "$payload_dir" ] && [ ! -d "$payload_dir" ]; then
-            cancel_install "payload removed"
+        # Only watch parent/payload during install_callback (payload set).
+        # In background supervisor mode parent exits normally after start.
+        if [ -n "$payload_dir" ]; then
+            if ! kill -0 "$parent_pid" 2>/dev/null; then
+                cancel_install "parent gone"
+            fi
+            if [ ! -d "$payload_dir" ]; then
+                cancel_install "payload removed"
+            fi
         fi
         sleep 2
     done
