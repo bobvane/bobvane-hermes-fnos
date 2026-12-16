@@ -225,6 +225,12 @@ configure_webapp() {
         fi
         log_msg "Webapp password updated (username admin)."
     fi
+    # Build the Webapp frontend bundle; gateway serves "not built" page
+    # until this has run once (and after updates that stale the bundle).
+    log_msg "Building Webapp bundle (first build may take a few minutes)..."
+    if ! run_hermes webapp --build-only >> "$LOG_FILE" 2>&1; then
+        fail "Webapp 前端构建失败，详见日志 $LOG_FILE。手动构建：HERMES_HOME=$DATA_PATH hermes webapp --build-only"
+    fi
     log_msg "Webapp configured: host=0.0.0.0 port=$WEBAPP_PORT"
 }
 
