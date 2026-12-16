@@ -17,5 +17,5 @@ mkdir -p "$DATA_PATH" "$WORKSPACE_PATH" || fail "无法创建目录 $DATA_PATH /
 save_settings
 install_hermes
 configure_webapp "$wizard_webapp_password"
-log_msg "Install finished. Next: open Hermes icon, sign in as admin, configure a model provider (or SSH: HERMES_HOME=$DATA_PATH hermes setup)."
+log_msg "Install finished. Next: open Hermes icon, sign in with your Webapp username, configure a model provider (or SSH: HERMES_HOME=$DATA_PATH hermes setup)."
 exit 0

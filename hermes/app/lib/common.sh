@@ -16,6 +16,7 @@ WEBAPP_PORT="9120"
 CHANNEL="stable"
 SKIP_BROWSER="false"
 PROXY_URL=""
+WEBAPP_USERNAME="admin"
 
 mkdir -p "$TRIM_PKGVAR" 2>/dev/null || true
 
@@ -80,6 +81,7 @@ save_settings() {
         printf 'CHANNEL=%s\n' "$CHANNEL"
         printf 'SKIP_BROWSER=%s\n' "$SKIP_BROWSER"
         printf 'PROXY_URL=%s\n' "$PROXY_URL"
+        printf 'WEBAPP_USERNAME=%s\n' "$WEBAPP_USERNAME"
     } > "$tmp" || fail "无法写入设置文件 $SETTINGS_FILE"
     chmod 600 "$tmp"
     mv "$tmp" "$SETTINGS_FILE"
@@ -96,6 +98,7 @@ load_settings() {
             CHANNEL) CHANNEL="$value" ;;
             SKIP_BROWSER) SKIP_BROWSER="$value" ;;
             PROXY_URL) PROXY_URL="$value" ;;
+            WEBAPP_USERNAME) WEBAPP_USERNAME="$value" ;;
         esac
     done < "$SETTINGS_FILE"
 }
@@ -106,6 +109,7 @@ apply_wizard_values() {
     [ -n "${wizard_workspace_path:-}" ] && WORKSPACE_PATH="$wizard_workspace_path"
     [ -n "${wizard_port:-}" ] && WEBAPP_PORT="$wizard_port"
     [ -n "${wizard_channel:-}" ] && CHANNEL="$wizard_channel"
+    [ -n "${wizard_webapp_username:-}" ] && WEBAPP_USERNAME="$wizard_webapp_username"
     # Proxy may be explicitly cleared in the config wizard.
     if [ -n "${wizard_proxy_url+x}" ]; then
         PROXY_URL="$wizard_proxy_url"
@@ -148,6 +152,10 @@ validate_all() {
     validate_channel "$CHANNEL"
     SKIP_BROWSER="$(normalize_bool "$SKIP_BROWSER")"
     validate_proxy
+    case "$WEBAPP_USERNAME" in
+        ""|*" "*|*";"*|*"|"*|*'$'*|*'`'*|*'"'*|*"'"*)
+            fail "Webapp 用户名不合法：$WEBAPP_USERNAME" ;;
+    esac
 }
 
 # --- hermes invocation -------------------------------------------------------
@@ -220,10 +228,10 @@ configure_webapp() {
         || fail "设置 webapp.port 失败，详见 $LOG_FILE"
     if [ -n "$password" ]; then
         # Password goes via stdin only; never logged, never in argv.
-        if ! printf '%s' "$password" | run_hermes webapp password --username admin --password-stdin >> "$LOG_FILE" 2>&1; then
-            fail "设置 Webapp 密码失败，详见 $LOG_FILE。手动设置：HERMES_HOME=$DATA_PATH hermes webapp password --username admin"
+        if ! printf '%s' "$password" | run_hermes webapp password --username "$WEBAPP_USERNAME" --password-stdin >> "$LOG_FILE" 2>&1; then
+            fail "设置 Webapp 密码失败，详见 $LOG_FILE。手动设置：HERMES_HOME=$DATA_PATH hermes webapp password --username $WEBAPP_USERNAME"
         fi
-        log_msg "Webapp password updated (username admin)."
+        log_msg "Webapp password updated (username $WEBAPP_USERNAME)."
     fi
     # Build the Webapp frontend bundle; gateway serves "not built" page
     # until this has run once (and after updates that stale the bundle).

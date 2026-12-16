@@ -79,9 +79,16 @@
         "helpText": "NAS 直连 GitHub 失败时填，如 http://192.168.2.5:7890（旁路由 OpenClash 混合端口）。安装、更新和 Hermes 联网都会走这个代理。留空为直连。"
       },
       {
+        "type": "text",
+        "field": "wizard_webapp_username",
+        "label": "Webapp 登录用户名",
+        "initValue": "admin",
+        "helpText": "默认 admin，可改成你自己的用户名。改用户名后用新用户名+密码登录。"
+      },
+      {
         "type": "password",
         "field": "wizard_webapp_password",
-        "label": "Webapp 登录密码（用户名 admin）",
+        "label": "Webapp 登录密码",
         "initValue": "",
         "rules": [
           {
