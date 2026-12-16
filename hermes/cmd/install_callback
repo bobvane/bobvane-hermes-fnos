@@ -15,7 +15,7 @@ fi
 
 mkdir -p "$DATA_PATH" "$WORKSPACE_PATH" || fail "无法创建目录 $DATA_PATH / $WORKSPACE_PATH"
 save_settings
-# Password held root-only until first start finishes background install.
-( umask 077; printf '%s' "$wizard_webapp_password" > "$PENDING_PASSWORD_FILE" )
-log_msg "Install callback done. Hermes will download/build in background on first start; watch $LOG_FILE"
+install_hermes
+configure_webapp "$wizard_webapp_password"
+log_msg "Install finished. Next: open Hermes icon, sign in with your Webapp username, configure a model provider (or SSH: HERMES_HOME=$DATA_PATH hermes setup)."
 exit 0
