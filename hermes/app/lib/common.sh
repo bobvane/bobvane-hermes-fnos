@@ -147,6 +147,10 @@ apply_proxy() {
         export HTTP_PROXY="$PROXY_URL" HTTPS_PROXY="$PROXY_URL" ALL_PROXY="$PROXY_URL"
         export no_proxy="localhost,127.0.0.1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12"
         export NO_PROXY="$no_proxy"
+    else
+        # User filled nothing: no proxy at all, clear any ambient env.
+        unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
+        log_msg "No proxy configured, direct connection."
     fi
 }
 
