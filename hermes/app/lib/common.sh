@@ -192,6 +192,22 @@ validate_all() {
 # git clone via url.insteadOf; jsDelivr nodes accelerate raw files.
 apply_accel() {
     local accel="$GITHUB_ACCEL"
+    if [ "$accel" = "auto" ]; then
+        # Wizard dropdown is static, so speed-test mirrors here and pick
+        # the fastest reachable one; log each result with ms.
+        local best="" best_ms=999999 m t0 t1 ms
+        for m in gh-proxy.com githubproxy.gohj99.site gh.acmsz.top git.yylx.win ghproxy.felicity.land github.tbap.top cdn.akaere.online xsadwsd.kdns.fr gh.jjj.gv.uy; do
+            t0=$(date +%s%3N)
+            if curl -sI --max-time 6 "https://${m}/https://github.com/NousResearch/hermes-agent.git/info/refs?service=git-upload-pack" >/dev/null 2>&1; then
+                t1=$(date +%s%3N); ms=$((t1-t0))
+                log_msg "Mirror test ${m}: ${ms}ms"
+                [ "$ms" -lt "$best_ms" ] && { best_ms=$ms; best=$m; }
+            else
+                log_msg "Mirror test ${m}: 不通"
+            fi
+        done
+        if [ -n "$best" ]; then accel="$best"; log_msg "Auto mirror picked: $best (${best_ms}ms)"; else accel="none"; log_msg "Auto mirror: none reachable, direct"; fi
+    fi
     [ "$accel" = "custom" ] && accel="$GITHUB_ACCEL_CUSTOM"
     case "$accel" in
         none|"") ;;
