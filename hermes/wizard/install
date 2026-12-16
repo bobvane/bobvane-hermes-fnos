@@ -75,12 +75,8 @@
         "type": "select",
         "field": "wizard_github_accel",
         "label": "GitHub 地址代理",
-        "initValue": "auto",
+        "initValue": "none",
         "options": [
-          {
-            "label": "自动测速（推荐）",
-            "value": "auto"
-          },
           {
             "label": "禁用",
             "value": "none"
