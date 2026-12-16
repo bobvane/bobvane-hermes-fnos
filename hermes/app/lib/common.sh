@@ -133,6 +133,9 @@ validate_proxy() {
         *" "*|*";"*|*"|"*|*'$'*|*'`'*|*'"'*|*"'"*)
             fail "代理地址含有非法字符：$PROXY_URL" ;;
     esac
+    if printf '%s' "$PROXY_URL" | LC_ALL=C grep -q '[^ -~]'; then
+        fail "代理地址含有中文或非 ASCII 字符（是不是把示例里的「用户名:密码」原样填进去了？）：$PROXY_URL"
+    fi
 }
 
 # Export proxy env for installer / hermes / gateway children.
@@ -237,7 +240,9 @@ configure_webapp() {
     # until this has run once (and after updates that stale the bundle).
     log_msg "Building Webapp bundle (first build may take a few minutes)..."
     if ! run_hermes webapp --build-only >> "$LOG_FILE" 2>&1; then
-        fail "Webapp 前端构建失败，详见日志 $LOG_FILE。手动构建：HERMES_HOME=$DATA_PATH hermes webapp --build-only"
+        # Non-fatal: install succeeds, log stays for diagnosis, and the
+        # gateway serves a "not built" page until a rebuild succeeds.
+        log_msg "WARNING: Webapp 前端构建失败，应用已安装但 Webapp 暂不可用。详见日志 $LOG_FILE。手动构建：HERMES_HOME=$DATA_PATH hermes webapp --build-only"
     fi
     log_msg "Webapp configured: host=0.0.0.0 port=$WEBAPP_PORT"
 }
