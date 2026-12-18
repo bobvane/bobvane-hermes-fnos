@@ -1,5 +1,16 @@
 # 更新日志
 
+## v0.4.5 - 2026-12-18
+
+对照飞牛官方开发文档（developer.fnnas.com）逐项检查后修正：
+
+- `manifest` 增加 `disable_authorization_path=true`：应用以 root 运行，不需要飞牛“授权目录”设置，隐藏该项避免误配。
+- 修复卸载清理 `TRIM_DATA_SHARE_PATHS` 时的错误：官方文档说明多个共享路径用冒号 `:` 分隔，原脚本按空格拆分，多路径时会全部失效；现按 `:` 拆分。
+- 修复配置向导的一个隐患：只修改代理等设置、密码留空提交时，登录用户名会被表单默认值 `admin` 覆盖保存；现在密码留空时保持当前用户名不变。
+- 向导增加格式校验规则（安装+配置向导）：数据目录/工作目录必须以 `/volN/` 开头；代理地址只允许 IP/域名相关字符；代理端口只能填数字；Webapp 用户名只允许字母数字点下划线和短横线。
+- 安装脚本临时文件改为放在 fnOS 提供的 `TRIM_PKGTMP` 目录（未设置时回退 `/tmp`）；卸载回调读取设置文件改用 `TRIM_PKGVAR`，不再硬编码 `/var/apps/hermes/var`。
+- README 增加“与飞牛官方文档对照”一节，注明 root 运行不符合上架规则（仅自用）、错误信息写入 `TRIM_TEMP_LOGFILE` 等。
+
 ## v0.4.4 - 2026-12-17
 
 - 修复：`manifest` 与 README 里的仓库地址写成 `bobvane/hermes-fnos`，改为实际仓库 `bobvane/bobvane-hermes-fnos`。

@@ -4,7 +4,7 @@
 set -u
 DATA_PATH="/vol1/hermes"
 WORKSPACE_PATH=""
-SETTINGS="/var/apps/hermes/var/settings.env"
+SETTINGS="${TRIM_PKGVAR:-/var/apps/hermes/var}/settings.env"
 if [ -f "$SETTINGS" ]; then
     v="$(grep '^DATA_PATH=' "$SETTINGS" | head -n1 | cut -d= -f2-)"
     [ -n "$v" ] && DATA_PATH="$v"
@@ -34,7 +34,10 @@ if [ "${wizard_uninstall_data:-keep}" = "delete" ]; then
     # Also remove fnOS per-app directories (@appshare/@apphome/@appmeta/
     # @appdata/...), which fnOS leaves behind on uninstall. @appcenter is
     # fnOS-managed install dir, removed by fnOS itself.
-    for share in ${TRIM_DATA_SHARE_PATHS:-} /vol[0-9]/@*/hermes /vol[0-9]/@*/hermes.*; do
+    # TRIM_DATA_SHARE_PATHS is colon-separated (fnOS docs: 多个路径使用 : 分隔).
+    shares=()
+    IFS=: read -r -a shares <<< "${TRIM_DATA_SHARE_PATHS:-}" || true
+    for share in "${shares[@]}" /vol[0-9]/@*/hermes /vol[0-9]/@*/hermes.*; do
         case "$share" in
             /vol[0-9]/@appcenter/*) ;;
             /vol[0-9]/@*/hermes|/vol[0-9]/@*/hermes.*)

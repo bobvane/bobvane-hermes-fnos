@@ -249,7 +249,9 @@ install_hermes() {
     fi
     mkdir -p "$DATA_PATH" "$WORKSPACE_PATH" || fail "无法创建目录 $DATA_PATH / $WORKSPACE_PATH"
     local installer
-    installer="$(mktemp /tmp/hermes-install.XXXXXX.sh)" || fail "无法创建临时文件"
+    local tmpdir="${TRIM_PKGTMP:-/tmp}"
+    mkdir -p "$tmpdir" 2>/dev/null || tmpdir="/tmp"
+    installer="$(mktemp "$tmpdir/hermes-install.XXXXXX.sh")" || fail "无法创建临时文件"
     log_msg "Downloading official Hermes installer..."
     log_msg "Wizard proxy host=[${wizard_proxy_host:-}] port=[${wizard_proxy_port:-}] composed=[$PROXY_URL]"
     if ! curl -fsSL --connect-timeout 15 --retry 3 -o "$installer" "https://hermesagent.com/install.sh" 2>>"$LOG_FILE"; then

@@ -3,6 +3,12 @@ set -u
 . "${TRIM_APPDEST:-/var/apps/hermes/target}/lib/common.sh"
 
 load_settings
+# Changing the Webapp username only takes effect together with a new password
+# (that's when the `hermes webapp password` call runs). Without a password,
+# keep the current username instead of overwriting it with the form default.
+if [ -z "${wizard_webapp_password:-}" ]; then
+    wizard_webapp_username="$WEBAPP_USERNAME"
+fi
 apply_wizard_values
 validate_all
 mkdir -p "$DATA_PATH" "$WORKSPACE_PATH" || fail "无法创建目录 $DATA_PATH / $WORKSPACE_PATH"

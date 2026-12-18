@@ -16,6 +16,10 @@
           {
             "required": true,
             "message": "必填"
+          },
+          {
+            "pattern": "^/vol[0-9]+/.+$",
+            "message": "必须以 /vol1/ 这样的存储卷路径开头"
           }
         ]
       },
@@ -29,6 +33,10 @@
           {
             "required": true,
             "message": "必填"
+          },
+          {
+            "pattern": "^/vol[0-9]+/.+$",
+            "message": "必须以 /vol1/ 这样的存储卷路径开头"
           }
         ]
       },
@@ -76,14 +84,26 @@
         "field": "wizard_proxy_host",
         "label": "代理地址（只填 IP 或域名）",
         "initValue": "",
-        "helpText": "留空=保持当前代理设置；只填 IP 或域名，如 192.168.2.5，不用填 http:// 和端口。要改为直连请打开下面的“清除代理”开关。"
+        "helpText": "留空=保持当前代理设置；只填 IP 或域名，如 192.168.2.5，不用填 http:// 和端口。要改为直连请打开下面的“清除代理”开关。",
+        "rules": [
+          {
+            "pattern": "^[A-Za-z0-9._:/-]*$",
+            "message": "只能填 IP 或域名（可带 http:// 或端口号），不要有空格"
+          }
+        ]
       },
       {
         "type": "text",
         "field": "wizard_proxy_port",
         "label": "代理端口",
         "initValue": "7890",
-        "helpText": "代理端口，如 7890。"
+        "helpText": "代理端口，如 7890。",
+        "rules": [
+          {
+            "pattern": "^[0-9]*$",
+            "message": "端口只能填数字"
+          }
+        ]
       },
       {
         "type": "switch",
@@ -114,7 +134,13 @@
         "field": "wizard_webapp_username",
         "label": "Webapp 登录用户名",
         "initValue": "admin",
-        "helpText": "默认 admin。改用户名时需同时重新填写密码才生效。"
+        "helpText": "默认 admin。改用户名时需同时重新填写密码才生效。",
+        "rules": [
+          {
+            "pattern": "^[A-Za-z0-9._-]+$",
+            "message": "用户名只能包含字母、数字、点、下划线、短横线"
+          }
+        ]
       },
       {
         "type": "password",

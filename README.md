@@ -107,6 +107,22 @@
 - 仓库不含任何密钥；密码/API key 只存在你 NAS 的数据目录里。
 - root 模式应用不能上架飞牛应用中心，本包仅供手动安装自用。
 
+## 与飞牛官方开发文档对照
+
+按 [飞牛应用开放平台](https://developer.fnnas.com/docs/core-concepts/framework/) 的框架、Manifest、
+用户向导、环境变量、应用入口、图标、fnpack 文档核对过本包：
+
+- 遵循 `install_init → 文件 → install_callback`、`upgrade_init → 文件 → upgrade_callback`、
+  `uninstall_init → 移除文件 → uninstall_callback`、`config_init → 更新 → config_callback` 的生命周期约定，
+  各脚本可重复执行；卸载删除数据放在 `uninstall_init`（此时 `TRIM_TEMP_LOGFILE`、`settings.env` 都还在）。
+- 失败时把用户可读的原因写入 `TRIM_TEMP_LOGFILE` 再非零退出；`cmd/main status` 运行返回 0、未运行返回 3。
+- 路径优先取 `TRIM_APPDEST`/`TRIM_PKGVAR`/`TRIM_PKGTMP`/`TRIM_DATA_SHARE_PATHS`，不硬编码 fnOS 目录。
+- 入口 `hermes.main` 按官方“仅管理员可见”写法：`allUsers=false` + `control.accessPerm=readonly`；`port` 用 `${wizard_port}`。
+- 包图标 `ICON.PNG` 64×64、`ICON_256.PNG` 256×256 均为 PNG 且小于 1024KB；入口图标 `images/icon_{0}.png` 同步提供。
+- `service_port=${wizard_port}` + `checkport=true`，依赖的 `os_min_version=1.2.1200` 已声明。
+- **已知偏离**：以 root 运行（官方不建议、且不能上架应用中心）。这是为了 Hermes 能管理整台 NAS，仅限局域网自用，
+  Webapp 强制设登录密码；如需上架，需要改成包用户运行并接入统一网关，属于另一套设计。
+
 ## License
 
 MIT
