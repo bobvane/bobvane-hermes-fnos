@@ -118,7 +118,7 @@
 - 失败时把用户可读的原因写入 `TRIM_TEMP_LOGFILE` 再非零退出；`cmd/main status` 运行返回 0、未运行返回 3。
 - 路径优先取 `TRIM_APPDEST`/`TRIM_PKGVAR`/`TRIM_PKGTMP`/`TRIM_DATA_SHARE_PATHS`，不硬编码 fnOS 目录。
 - 入口 `hermes.main` 按官方“仅管理员可见”写法：`allUsers=false` + `control.accessPerm=readonly`；`port` 用 `${wizard_port}`。
-- 包图标 `ICON.PNG` 64×64、`ICON_256.PNG` 256×256 均为 PNG 且小于 1024KB；入口图标 `images/icon_{0}.png` 同步提供。
+- 包图标 `ICON.PNG` 64×64、`ICON_256.PNG` 256×256 均为 PNG 且小于 1024KB，透明底圆角矩形主体+留白+轻微阴影；入口图标 `images/icon_{0}.png` 同步提供。
 - `service_port=${wizard_port}` + `checkport=true`，依赖的 `os_min_version=1.2.1200` 已声明。
 - **已知偏离**：以 root 运行（官方不建议、且不能上架应用中心）。这是为了 Hermes 能管理整台 NAS，仅限局域网自用，
   Webapp 强制设登录密码；如需上架，需要改成包用户运行并接入统一网关，属于另一套设计。

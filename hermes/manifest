@@ -1,5 +1,5 @@
 appname=hermes
-version=0.4.5
+version=0.4.6
 display_name=Hermes
 desc=Hermes Agent 原生安装（root 运行，非 Docker）。桌面图标打开 Hermes Webapp。仅供自用，请勿将端口暴露到公网。
 source=thirdparty
@@ -16,4 +16,4 @@ checkport=true
 ctl_stop=true
 # The app runs as root and never uses fnOS per-user directory authorization.
 disable_authorization_path=true
-changelog=v0.4.5 对照飞牛官方开发文档修正：隐藏无用的授权目录设置、向导前三项格式校验、TRIM_DATA_SHARE_PATHS 冒号分隔处理、配置向导不再重置用户名等；详见 CHANGELOG.md。
+changelog=v0.4.6 图标按飞牛规范改为圆角矩形（带留白和轻微阴影），其余同 0.4.5；详见 CHANGELOG.md。
